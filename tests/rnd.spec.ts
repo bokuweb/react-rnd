@@ -164,6 +164,64 @@ for (const [axis, x, y, deltaX, deltaY] of [
   });
 }
 
+test("keeps generated mouse drags consistent with axes, grids, and scale", async ({ page }) => {
+  const expectCase = expect.configure({ timeout: 1_000 });
+  const signedDistance = fc
+    .tuple(fc.boolean(), fc.integer({ min: 6, max: 24 }))
+    .map(([negative, halfDistance]) => (negative ? -2 : 2) * halfDistance);
+  const gridStep = fc.integer({ min: 2, max: 12 });
+  const geometry = fc.oneof(
+    fc.constantFrom(0.5, 1, 1.5, 2).map((scale) => ({ scale, dragGrid: undefined })),
+    fc.tuple(gridStep, gridStep).map((dragGrid) => ({ scale: 1, dragGrid })),
+  );
+
+  await fc.assert(
+    fc.asyncProperty(
+      fc.record({
+        axis: fc.constantFrom("both" as const, "x" as const, "y" as const),
+        dx: signedDistance,
+        dy: signedDistance,
+        geometry,
+      }),
+      async ({ axis, dx, dy, geometry: { scale, dragGrid } }) => {
+        await page.evaluate(() => {
+          window.unmountRnd();
+          window.rndEvents.length = 0;
+        });
+        const rnd = await mount(page, { dragAxis: axis, scale, dragGrid, enableResizing: false });
+        const handle = rnd.locator(".drag-handle");
+        const box = await handle.boundingBox();
+        if (!box) throw new Error("Expected a drag handle");
+        const startX = box.x + box.width / 2;
+        const startY = box.y + box.height / 2;
+        const [gridX, gridY] = dragGrid ?? [1, 1];
+        const deltaX = axis === "y" ? 0 : Math.round(dx / gridX) * gridX;
+        const deltaY = axis === "x" ? 0 : Math.round(dy / gridY) * gridY;
+        const x = 30 + deltaX;
+        const y = 40 + deltaY;
+        const transform = `matrix(1, 0, 0, 1, ${x}, ${y})`;
+
+        await page.mouse.move(startX, startY);
+        await page.mouse.down();
+        try {
+          await page.mouse.move(startX + dx * scale, startY + dy * scale);
+          await expectCase(rnd).toHaveCSS("transform", transform);
+        } finally {
+          await page.mouse.up();
+        }
+
+        await expectCase.poll(() => page.evaluate(() => window.rndEvents)).toEqual([
+          { name: "dragStart" },
+          { name: "drag", x, y, deltaX, deltaY },
+          { name: "dragStop", x, y },
+        ]);
+        await expectCase(rnd).toHaveCSS("transform", transform);
+      },
+    ),
+    { seed: 1007, numRuns: 24 },
+  );
+});
+
 for (const disableDragging of [false, true]) {
   test(`calls onMouseUp when dragging is ${disableDragging ? "disabled" : "enabled"}`, async ({ page }) => {
     const rnd = await mount(page, { disableDragging, recordMouseUp: true });
