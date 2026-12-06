@@ -110,7 +110,7 @@ for (const disableDragging of [false, true]) {
 test.describe("canceling a parent drag from a nested Rnd", () => {
   test.use({ hasTouch: true });
 
-  async function moveByTouch(target: Locator, dx: number, dy: number) {
+  async function moveByTouch(target: Locator, dx: number, dy: number, beforeRelease?: () => Promise<void>) {
     const box = await target.boundingBox();
     if (!box) throw new Error("Expected a touch interaction target");
     const x = box.x + box.width / 2;
@@ -123,6 +123,7 @@ test.describe("canceling a parent drag from a nested Rnd", () => {
         type: "touchMove",
         touchPoints: [{ x: x + dx, y: y + dy }],
       });
+      if (beforeRelease) await beforeRelease();
       await session.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
     } finally {
       await session.detach();
@@ -151,6 +152,37 @@ test.describe("canceling a parent drag from a nested Rnd", () => {
       await expectPosition(inner, 60, 62);
     });
   }
+
+  test("keeps the controlled parent in place when a child stops a touch drag", async ({ browserName, page }) => {
+    test.skip(browserName !== "chromium", "Native touch dragging uses Chromium CDP");
+    const outer = await mount(page, {
+      controlled: true,
+      nestedDrag: true,
+      stopNestedDragPropagation: true,
+      enableResizing: false,
+    });
+    const inner = page.getByTestId("nested-rnd");
+
+    await moveByTouch(inner, 40, 30, async () => {
+      await expectPosition(inner, 60, 62);
+      await expectPosition(outer, 30, 40);
+    });
+    await expectPosition(outer, 30, 40);
+    await expectPosition(inner, 60, 62);
+
+    await moveByTouch(outer.locator(".drag-handle"), 40, 30);
+    await expectPosition(outer, 70, 70);
+  });
+
+  test("lets both draggables respond to a touch drag that propagates", async ({ browserName, page }) => {
+    test.skip(browserName !== "chromium", "Native touch dragging uses Chromium CDP");
+    const outer = await mount(page, { controlled: true, nestedDrag: true, enableResizing: false });
+    const inner = page.getByTestId("nested-rnd");
+
+    await moveByTouch(inner, 40, 30);
+    await expectPosition(outer, 70, 70);
+    await expectPosition(inner, 60, 62);
+  });
 });
 
 for (const [axis, resizeHandle, x, y] of [

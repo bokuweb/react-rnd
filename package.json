@@ -43,6 +43,7 @@
   "devDependencies": {
     "@eslint/js": "10.0.1",
     "@playwright/test": "1.65.2",
+    "@rollup/plugin-node-resolve": "16.0.3",
     "@rollup/plugin-replace": "6.0.3",
     "@storybook/react-vite": "10.6.10",
     "@types/node": "22.20.7",
@@ -64,11 +65,13 @@
     "vite": "7.3.8"
   },
   "files": [
-    "lib"
+    "lib",
+    "THIRD_PARTY_NOTICES"
   ],
   "dependencies": {
+    "prop-types": "15.8.1",
     "re-resizable": "^6.11.2",
-    "react-draggable": "^4.7.2",
+    "react-draggable": "4.7.2",
     "tslib": "2.9.1"
   },
   "peerDependencies": {
@@ -79,6 +82,9 @@
   "pnpm": {
     "overrides": {
       "@joshwooding/vite-plugin-react-docgen-typescript@0.7.0>glob": "14.0.7"
+    },
+    "patchedDependencies": {
+      "react-draggable@4.7.2": "patches/react-draggable@4.7.2.patch"
     }
   }
 }

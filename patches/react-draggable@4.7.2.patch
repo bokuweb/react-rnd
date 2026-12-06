@@ -1,0 +1,93 @@
+diff --git a/build/cjs/chunk-ACOTSM7X.mjs b/build/cjs/chunk-ACOTSM7X.mjs
+--- a/build/cjs/chunk-ACOTSM7X.mjs
++++ b/build/cjs/chunk-ACOTSM7X.mjs
+@@ -362,6 +362,23 @@
+   }
+ };
+ var dragEventFor = eventsFor.mouse;
++var touchDragsByStart = /* @__PURE__ */ new WeakMap();
++function touchDragForStart(event, identifier) {
++  let drags = touchDragsByStart.get(event);
++  if (!drags) {
++    drags = /* @__PURE__ */ new Map();
++    touchDragsByStart.set(event, drags);
++  }
++  let drag = drags.get(identifier);
++  if (!drag) {
++    drag = {};
++    drags.set(identifier, drag);
++  }
++  return drag;
++}
++function changedTouch(event, identifier) {
++  return Array.from(event.changedTouches).some((touch) => touch.identifier === identifier);
++}
+ var DraggableCore = class extends React.Component {
+   constructor() {
+     super(...arguments);
+@@ -397,10 +414,16 @@
+       this.dragging = true;
+       this.lastX = x;
+       this.lastY = y;
++      this.touchDrag = e.type === "touchstart" && typeof touchIdentifier === "number" ? touchDragForStart(e, touchIdentifier) : void 0;
++      this.lastDeliveredTouchMove = void 0;
+       addEvent(ownerDocument, dragEventFor.move, this.handleDrag);
+       addEvent(ownerDocument, dragEventFor.stop, this.handleDragStop);
+     };
+     this.handleDrag = (e) => {
++      if (this.touchDrag && e.type === "touchmove" && changedTouch(e, this.touchIdentifier)) {
++        this.touchDrag.lastMove = e;
++        this.lastDeliveredTouchMove = e;
++      }
+       const position = getControlPosition(e, this.touchIdentifier, this);
+       if (position == null) return;
+       let { x, y } = position;
+@@ -429,10 +452,13 @@
+     };
+     this.handleDragStop = (e) => {
+       if (!this.dragging) return;
+-      const position = getControlPosition(e, this.touchIdentifier, this);
++      const touchDrag = e.type === "touchend" ? this.touchDrag : void 0;
++      if (touchDrag && !changedTouch(e, this.touchIdentifier)) return;
++      const moveWasStopped = touchDrag && touchDrag.lastMove !== this.lastDeliveredTouchMove;
++      const position = moveWasStopped ? { x: this.lastX, y: this.lastY } : getControlPosition(e, this.touchIdentifier, this);
+       if (position == null) return;
+       let { x, y } = position;
+-      if (Array.isArray(this.props.grid)) {
++      if (!moveWasStopped && Array.isArray(this.props.grid)) {
+         let deltaX = x - this.lastX || 0;
+         let deltaY = y - this.lastY || 0;
+         [deltaX, deltaY] = snapToGrid(this.props.grid, deltaX, deltaY);
+@@ -450,6 +476,8 @@
+       this.dragging = false;
+       this.lastX = NaN;
+       this.lastY = NaN;
++      this.touchDrag = void 0;
++      this.lastDeliveredTouchMove = void 0;
+       if (thisNode) {
+         log_default("DraggableCore: Removing handlers");
+         removeEvent(thisNode.ownerDocument, dragEventFor.move, this.handleDrag);
+@@ -478,11 +506,13 @@
+     this.mounted = true;
+     const thisNode = this.findDOMNode();
+     if (thisNode) {
+-      addEvent(thisNode, eventsFor.touch.start, this.onTouchStart, { passive: false });
++      addEvent(thisNode, eventsFor.touch.start, this.onTouchStart, { capture: false, passive: false });
+     }
+   }
+   componentWillUnmount() {
+     this.mounted = false;
++    this.touchDrag = void 0;
++    this.lastDeliveredTouchMove = void 0;
+     const thisNode = this.findDOMNode();
+     if (thisNode) {
+       const { ownerDocument } = thisNode;
+@@ -490,7 +520,7 @@
+       removeEvent(ownerDocument, eventsFor.touch.move, this.handleDrag);
+       removeEvent(ownerDocument, eventsFor.mouse.stop, this.handleDragStop);
+       removeEvent(ownerDocument, eventsFor.touch.stop, this.handleDragStop);
+-      removeEvent(thisNode, eventsFor.touch.start, this.onTouchStart, { passive: false });
++      removeEvent(thisNode, eventsFor.touch.start, this.onTouchStart, { capture: false, passive: false });
+       if (this.props.enableUserSelectHack) scheduleRemoveUserSelectStyles(ownerDocument);
+     }
+   }

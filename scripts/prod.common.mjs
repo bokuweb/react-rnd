@@ -1,9 +1,11 @@
+import { nodeResolve } from '@rollup/plugin-node-resolve';
 import replace from '@rollup/plugin-replace';
 import typescript from 'rollup-plugin-typescript2';
 
 export default {
   input: 'src/index.tsx',
   plugins: [
+    nodeResolve({ resolveOnly: ['react-draggable', 'clsx'] }),
     typescript({
       tsconfig: 'tsconfig.json',
       exclude: ['*.d.ts', 'stories'],
@@ -17,8 +19,7 @@ export default {
     globals: {
       react: 'React',
       're-resizable': 'Resizable',
-      'react-draggable': 'Draggable',
     },
   },
-  external: ['react', 'react-dom', 're-resizable', 'react-draggable'],
+  external: ['react', 'react-dom', 're-resizable', 'prop-types'],
 };
