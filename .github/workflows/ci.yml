@@ -17,3 +17,8 @@ jobs:
         run: pnpm exec playwright install --with-deps chromium
       - name: Lint, type-check, build, and test
         run: pnpm test:ci
+      - name: Build the static Storybook
+        run: |
+          pnpm build-storybook
+          test -s docs/stories/index.html
+          test -s docs/stories/iframe.html
