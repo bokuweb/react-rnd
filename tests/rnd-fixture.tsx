@@ -102,7 +102,13 @@ function Fixture({
         position={controlled ? position : undefined}
         size={controlled ? size : undefined}
         resizeHandleStyles={frameDocument ? { right: { right: 0 } } : undefined}
-        resizeHandleClasses={{ bottom: "resize-bottom", left: "resize-left", right: "resize-right", top: "resize-top" }}
+        resizeHandleClasses={{
+          bottom: "resize-bottom",
+          left: "resize-left",
+          right: "resize-right",
+          top: "resize-top",
+          topRight: "resize-top-right",
+        }}
         onMouseUp={
           recordMouseUp
             ? (event) => {

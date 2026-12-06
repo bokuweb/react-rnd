@@ -814,6 +814,19 @@ test("renders only enabled resize handles", async ({ page }) => {
   await expect(rnd.locator(".resize-left, .resize-top")).toHaveCount(0);
 });
 
+test("requires a direction to be enabled when using a resize handle map", async ({ page }) => {
+  const rnd = await mount(page);
+  await expect(rnd.locator(".resize-top-right")).toBeVisible();
+  await expect(rnd.locator(".resize-left")).toBeVisible();
+
+  await mount(page, { enableResizing: { topRight: false } });
+  await expect(rnd.locator(".resize-top-right, .resize-left")).toHaveCount(0);
+
+  await mount(page, { enableResizing: { topRight: false, left: true } });
+  await expect(rnd.locator(".resize-top-right")).toHaveCount(0);
+  await expect(rnd.locator(".resize-left")).toBeVisible();
+});
+
 test("renders resize handles without placing block elements inside a span", async ({ page }) => {
   const rnd = await mount(page);
   await expect(rnd.locator(".resize-top, .resize-right, .resize-bottom, .resize-left")).toHaveCount(4);
