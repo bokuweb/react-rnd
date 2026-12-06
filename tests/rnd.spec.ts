@@ -445,7 +445,22 @@ for (const [axis, grid, dx, dy] of [
 ] as const) {
   test(`continues snapping along ${axis} with a zero grid step on the blocked axis`, async ({ page }) => {
     const rnd = await mount(page, { dragAxis: axis, dragGrid: [...grid] });
-    await move(rnd.locator(".drag-handle"), dx, dy, 3);
+    const handle = rnd.locator(".drag-handle");
+    const box = (await handle.boundingBox())!;
+    const x = box.x + box.width / 2;
+    const y = box.y + box.height / 2;
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    try {
+      for (const step of [1, 2, 3]) {
+        const offsetX = dx * step / 3;
+        const offsetY = dy * step / 3;
+        await page.mouse.move(x + offsetX, y + offsetY);
+        await expectPosition(rnd, 30 + offsetX, 40 + offsetY);
+      }
+    } finally {
+      await page.mouse.up();
+    }
     await expectPosition(rnd, 30 + dx, 40 + dy);
   });
 }
