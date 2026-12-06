@@ -816,15 +816,23 @@ test("renders only enabled resize handles", async ({ page }) => {
 
 test("requires a direction to be enabled when using a resize handle map", async ({ page }) => {
   const rnd = await mount(page);
-  await expect(rnd.locator(".resize-top-right")).toBeVisible();
   await expect(rnd.locator(".resize-left")).toBeVisible();
 
+  async function pressTopRight() {
+    await page.evaluate(() => { window.rndEvents.length = 0; });
+    const box = await rnd.boundingBox();
+    if (!box) throw new Error("Expected a resize target");
+    await page.mouse.click(box.x + box.width + 3, box.y - 3);
+    return page.evaluate(() => window.rndEvents.filter(({ name }) => name === "resizeStart"));
+  }
+
+  expect(await pressTopRight()).toEqual([{ name: "resizeStart", direction: "topRight" }]);
   await mount(page, { enableResizing: { topRight: false } });
-  await expect(rnd.locator(".resize-top-right, .resize-left")).toHaveCount(0);
-
+  await expect(rnd.locator(".resize-left")).toHaveCount(0);
+  expect(await pressTopRight()).toEqual([]);
   await mount(page, { enableResizing: { topRight: false, left: true } });
-  await expect(rnd.locator(".resize-top-right")).toHaveCount(0);
   await expect(rnd.locator(".resize-left")).toBeVisible();
+  expect(await pressTopRight()).toEqual([]);
 });
 
 test("renders resize handles without placing block elements inside a span", async ({ page }) => {
