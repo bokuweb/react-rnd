@@ -345,10 +345,9 @@ export default class DraggableCore extends React.Component<Partial<DraggableCore
     // Make it possible to attach event handlers on top of this one.
     this.props.onMouseDown(e);
 
-    if (e.type === 'mousedown' && !this.props.allowAnyClick &&
-      (e.button !== 0 || e.ctrlKey || e.shiftKey || e.altKey || e.metaKey)) {
-      return false;
-    }
+    const modifiedOrNonPrimaryMousePress = e.type === 'mousedown' &&
+      (e.button !== 0 || e.shiftKey || e.altKey || e.metaKey);
+    if (!this.props.allowAnyClick && (e.ctrlKey || modifiedOrNonPrimaryMousePress)) return false;
 
     // Get nodes. Be sure to grab relative document (could be iframed)
     const thisNode = this.findDOMNode();
