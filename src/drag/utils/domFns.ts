@@ -47,6 +47,42 @@ export function matchesSelectorAndParentsTo(el: Node, selector: string, baseNode
   return false;
 }
 
+// A native scrollbar can dispatch mousedown at its scrolling element.
+export function isScrollbarPress(node: Node, event: MouseEvent): boolean {
+  if (!event.isTrusted) return false;
+  const view = node.ownerDocument?.defaultView;
+  if (!view || !(node instanceof view.HTMLElement) || !node.clientWidth || !node.clientHeight) return false;
+
+  const scrollsVertically = node.scrollHeight > node.clientHeight;
+  const scrollsHorizontally = node.scrollWidth > node.clientWidth;
+  if (!scrollsVertically && !scrollsHorizontally) return false;
+
+  const style = view.getComputedStyle(node);
+  // A second reserved gutter does not represent a scrollbar.
+  if (style.getPropertyValue('scrollbar-gutter').includes('both-edges')) return false;
+
+  const borderLeft = parseFloat(style.borderLeftWidth);
+  const borderTop = parseFloat(style.borderTopWidth);
+  const width = node.offsetWidth - borderLeft - parseFloat(style.borderRightWidth);
+  const height = node.offsetHeight - borderTop - parseFloat(style.borderBottomWidth);
+  const {offsetX, offsetY} = event;
+  if (offsetX < 0 || offsetY < 0 || offsetX >= width || offsetY >= height) return false;
+
+  // Native event offsets and client metrics are local, unscaled CSS pixels.
+  const left = node.clientLeft - borderLeft;
+  const top = node.clientTop - borderTop;
+  return (scrollsVertically && /^(auto|scroll)$/.test(style.overflowY) &&
+    hitsScrollbarGutter(offsetX, left, node.clientWidth, width)) ||
+    (scrollsHorizontally && /^(auto|scroll)$/.test(style.overflowX) &&
+    hitsScrollbarGutter(offsetY, top, node.clientHeight, height));
+}
+
+function hitsScrollbarGutter(offset: number, start: number, size: number, extent: number): boolean {
+  const end = start + size;
+  // Ignore up to one CSS pixel of rounding in the integer layout metrics.
+  return (start > 1 && offset < start) || (extent - end > 1 && offset >= end);
+}
+
 export function addEvent(
   el: Node | null | undefined,
   event: string,
