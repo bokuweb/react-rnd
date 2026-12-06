@@ -1,7 +1,16 @@
 /* @flow */
 
 import * as React from 'react';
-import type { ResizeDirection, ResizeCallback, ResizeStartCallback } from 're-resizable';
+
+type ResizeDirection =
+  | 'top'
+  | 'right'
+  | 'bottom'
+  | 'left'
+  | 'topRight'
+  | 'bottomRight'
+  | 'bottomLeft'
+  | 'topLeft';
 
 export type Grid = [number, number];
 
@@ -21,10 +30,10 @@ export type DraggableData = {
 export type RndDragCallback = (e: Event, data: DraggableData) => void | false;
 
 export type RndResizeStartCallback = (
-  e: SyntheticMouseEvent<HTMLDivElement> | SyntheticTouchEvent<HTMLDivElement>,
+  e: React.MouseEvent<HTMLDivElement> | React.TouchEvent<HTMLDivElement>,
   dir: ResizeDirection,
   refToElement: React.ElementRef<'div'>,
-) => void;
+) => void | boolean;
 
 export type ResizableDelta = {
   width: number,
@@ -150,22 +159,19 @@ export type Props = {
   scale?: number,
 };
 
-export class Rnd extends React.Component<Props, State> {
-  static defaultProps = {
-    maxWidth: Number.MAX_SAFE_INTEGER,
-    maxHeight: Number.MAX_SAFE_INTEGER,
-    onResizeStart: () => {},
-    onResize: () => {},
-    onResizeStop: () => {},
-    onDragStart: () => {},
-    onDrag: () => {},
-    onDragStop: () => {},
-    scale: 1,
+declare export class Rnd extends React.Component<Props, State> {
+  static defaultProps: {
+    maxWidth: number,
+    maxHeight: number,
+    onResizeStart: () => void,
+    onResize: () => void,
+    onResizeStop: () => void,
+    onDragStart: () => void,
+    onDrag: () => void,
+    onDragStop: () => void,
+    scale: number,
   };
 
-  updateSize(size: { width: number | string, height: number | string }) {
-  }
-
-  updatePosition(position: Position) {
-  }
+  updateSize(size: Size): void;
+  updatePosition(position: Position): void;
 }
