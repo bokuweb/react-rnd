@@ -136,6 +136,32 @@ for (const bounds of ["parent", "#boundary"]) {
   });
 }
 
+for (const [boundary, options, right] of [
+  ["parent", { bounds: "parent" }, 320],
+  ["selector", { bounds: "#boundary" }, 320],
+  ["element", { frameBoundsElement: true }, 400],
+  ["window", { bounds: "window" }, 400],
+  ["body", { bounds: "body" }, 400],
+] as const) {
+  test(`uses the portal document for ${boundary} drag and resize bounds`, async ({ page }) => {
+    await page.evaluate((fixtureOptions) => {
+      const frame = document.createElement("iframe");
+      frame.style.cssText = "display: block; width: 400px; height: 320px; border: none";
+      document.body.appendChild(frame);
+      frame.contentDocument!.body.style.margin = "0";
+      window.mountRnd(fixtureOptions, frame);
+    }, options);
+
+    const rnd = page.frameLocator("iframe").getByTestId("rnd");
+    await move(rnd.locator(".resize-right"), 272, 0);
+    await expect(rnd).toHaveCSS("width", `${right - 30}px`);
+    await page.evaluate(() => window.rnd!.updateSize({ width: 100, height: 80 }));
+    await expect(rnd).toHaveCSS("width", "100px");
+    await move(rnd.locator(".drag-handle"), 315, 0);
+    await expectPosition(rnd, right - 100, 40);
+  });
+}
+
 test("accounts for a scaled parent when dragging", async ({ page }) => {
   const rnd = await mount(page, { scale: 1.5 });
   await move(rnd.locator(".drag-handle"), 60, 45);
