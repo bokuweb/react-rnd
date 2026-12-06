@@ -73,7 +73,7 @@
   ],
   "dependencies": {
     "prop-types": "15.8.1",
-    "re-resizable": "^6.11.2",
+    "re-resizable": "6.11.2",
     "tslib": "2.9.1"
   },
   "peerDependencies": {
