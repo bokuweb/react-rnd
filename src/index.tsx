@@ -275,9 +275,9 @@ export class Rnd extends React.PureComponent<Props, State> {
     const scale = this.props.scale as number;
     switch (this.props.bounds) {
       case "window":
-        return window.innerHeight / scale;
+        return (this.getSelfElement()?.ownerDocument.defaultView?.innerHeight ?? 0) / scale;
       case "body":
-        return document.body.offsetHeight / scale;
+        return boundary.offsetHeight / scale;
       default:
         return boundary.offsetHeight;
     }
@@ -287,9 +287,9 @@ export class Rnd extends React.PureComponent<Props, State> {
     const scale = this.props.scale as number;
     switch (this.props.bounds) {
       case "window":
-        return window.innerWidth / scale;
+        return (this.getSelfElement()?.ownerDocument.defaultView?.innerWidth ?? 0) / scale;
       case "body":
-        return document.body.offsetWidth / scale;
+        return boundary.offsetWidth / scale;
       default:
         return boundary.offsetWidth;
     }
@@ -302,6 +302,9 @@ export class Rnd extends React.PureComponent<Props, State> {
     const pos = this.getDraggablePosition();
     this.originalPosition = pos;
     if (!this.props.bounds) return;
+    const ownerDocument = this.getSelfElement()?.ownerDocument;
+    const ownerWindow = ownerDocument?.defaultView;
+    if (!ownerDocument || !ownerWindow) return;
     const parent = this.getParent();
     const scale = this.props.scale as number;
     let boundary;
@@ -311,11 +314,11 @@ export class Rnd extends React.PureComponent<Props, State> {
       const parentRect = parent.getBoundingClientRect();
       const parentLeft = parentRect.left;
       const parentTop = parentRect.top;
-      const bodyRect = document.body.getBoundingClientRect();
+      const bodyRect = ownerDocument.body.getBoundingClientRect();
       const left = -(parentLeft - parent.offsetLeft * scale - bodyRect.left) / scale;
       const top = -(parentTop - parent.offsetTop * scale - bodyRect.top) / scale;
-      const right = (document.body.offsetWidth - this.resizable.size.width * scale) / scale + left;
-      const bottom = (document.body.offsetHeight - this.resizable.size.height * scale) / scale + top;
+      const right = (ownerDocument.body.offsetWidth - this.resizable.size.width * scale) / scale + left;
+      const bottom = (ownerDocument.body.offsetHeight - this.resizable.size.height * scale) / scale + top;
       return this.setState({ bounds: { top, right, bottom, left } });
     } else if (this.props.bounds === "window") {
       if (!this.resizable) return;
@@ -324,15 +327,15 @@ export class Rnd extends React.PureComponent<Props, State> {
       const parentTop = parentRect.top;
       const left = -(parentLeft - parent.offsetLeft * scale) / scale;
       const top = -(parentTop - parent.offsetTop * scale) / scale;
-      const right = (window.innerWidth - this.resizable.size.width * scale) / scale + left;
-      const bottom = (window.innerHeight - this.resizable.size.height * scale) / scale + top;
+      const right = (ownerWindow.innerWidth - this.resizable.size.width * scale) / scale + left;
+      const bottom = (ownerWindow.innerHeight - this.resizable.size.height * scale) / scale + top;
       return this.setState({ bounds: { top, right, bottom, left } });
     } else if (typeof this.props.bounds === "string") {
-      boundary = document.querySelector(this.props.bounds);
-    } else if (this.props.bounds instanceof HTMLElement) {
+      boundary = ownerDocument.querySelector(this.props.bounds);
+    } else if (this.props.bounds instanceof ownerWindow.HTMLElement) {
       boundary = this.props.bounds;
     }
-    if (!(boundary instanceof HTMLElement) || !(parent instanceof HTMLElement)) {
+    if (!(boundary instanceof ownerWindow.HTMLElement) || !(parent instanceof ownerWindow.HTMLElement)) {
       return;
     }
     const boundaryRect = boundary.getBoundingClientRect();
@@ -400,25 +403,28 @@ export class Rnd extends React.PureComponent<Props, State> {
     this.originalPosition = pos;
 
     if (this.props.bounds) {
+      const { ownerDocument } = elementRef;
+      const ownerWindow = ownerDocument.defaultView;
+      if (!ownerWindow) return;
       const parent = this.getParent();
       let boundary;
       if (this.props.bounds === "parent") {
         boundary = parent;
       } else if (this.props.bounds === "body") {
-        boundary = document.body;
+        boundary = ownerDocument.body;
       } else if (this.props.bounds === "window") {
-        boundary = window;
+        boundary = ownerWindow;
       } else if (typeof this.props.bounds === "string") {
-        boundary = document.querySelector(this.props.bounds);
-      } else if (this.props.bounds instanceof HTMLElement) {
+        boundary = ownerDocument.querySelector(this.props.bounds);
+      } else if (this.props.bounds instanceof ownerWindow.HTMLElement) {
         boundary = this.props.bounds;
       }
 
       const self = this.getSelfElement();
       if (
-        self instanceof Element &&
-        (boundary instanceof HTMLElement || boundary === window) &&
-        parent instanceof HTMLElement
+        self instanceof ownerWindow.Element &&
+        (boundary instanceof ownerWindow.HTMLElement || boundary === ownerWindow) &&
+        parent instanceof ownerWindow.HTMLElement
       ) {
         let { maxWidth, maxHeight } = this.getMaxSizesFromProps();
         const parentSize = this.getParentSize();
