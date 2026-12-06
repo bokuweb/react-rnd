@@ -28,7 +28,7 @@ export type FixtureOptions = Pick<
   frameBoundsElement?: boolean;
   initialHeight?: string;
   nestedDrag?: boolean;
-  stopNestedDragPropagation?: boolean;
+  stopNestedDragFromMove?: number;
   controlled?: boolean;
   preventDrag?: boolean;
   preventDragCommit?: boolean;
@@ -55,6 +55,7 @@ declare global {
     mountRnd(options: FixtureOptions, frame?: HTMLIFrameElement): void;
     unmountRnd(): void;
     rndEvents: FixtureEvent[];
+    nestedDragMoveCount: number;
     rnd: Rnd | null;
   }
 }
@@ -65,7 +66,7 @@ function Fixture({
   frameDocument,
   initialHeight,
   nestedDrag,
-  stopNestedDragPropagation,
+  stopNestedDragFromMove,
   preventDrag,
   preventDragCommit,
   preventResize,
@@ -145,8 +146,16 @@ function Fixture({
             data-testid="nested-rnd"
             default={{ x: 20, y: 32, width: 70, height: 42 }}
             enableResizing={false}
+            onDragStart={() => {
+              window.nestedDragMoveCount = 0;
+            }}
             onDrag={(event) => {
-              if (stopNestedDragPropagation && "stopImmediatePropagation" in event) {
+              window.nestedDragMoveCount++;
+              if (
+                stopNestedDragFromMove !== undefined &&
+                window.nestedDragMoveCount >= stopNestedDragFromMove &&
+                "stopImmediatePropagation" in event
+              ) {
                 event.stopImmediatePropagation();
               }
             }}

@@ -54,6 +54,7 @@
     "cpy-cli": "4.2.0",
     "esbuild": "0.28.2",
     "eslint": "10.16.0",
+    "fast-check": "4.11.0",
     "gh-pages": "6.3.0",
     "npm-run-all2": "5.0.2",
     "prettier": "2.8.8",
