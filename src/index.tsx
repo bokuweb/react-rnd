@@ -130,6 +130,7 @@ export interface Props {
   onResizeStop?: RndResizeCallback;
   onDragStart?: RndDragCallback;
   onDrag?: RndDragCallback;
+  /** Reports the release position and the movement added by the release event. */
   onDragStop?: RndDragCallback;
   className?: string;
   style?: React.CSSProperties;

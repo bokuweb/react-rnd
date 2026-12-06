@@ -427,8 +427,12 @@ type DraggableEventHandler = (
 
 #### `onDragStop: DraggableEventHandler;`
 
-`onDragStop` called on dragging stop.
+Called when a drag ends.
 
+`deltaX` and `deltaY` report the movement added by the release event since the
+last processed drag event. They are usually `0` when the pointer is released
+without moving. For the total change in position, subtract the position before
+the drag from the reported `x` and `y`.
 
 ``` javascript
 type DraggableData = {
