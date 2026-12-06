@@ -205,6 +205,34 @@ for (const bounds of ["parent", "#boundary"]) {
   });
 }
 
+for (const scale of [0.5, 1.5]) {
+  test(`clamps dragging to an inset selector at scale ${scale}`, async ({ page }) => {
+    const rnd = await mount(page, { bounds: "#limit", scale });
+    await page.locator("#boundary").evaluate((parent) => {
+      parent.style.margin = "64px";
+      parent.style.border = "10px solid";
+      const limit = document.createElement("div");
+      limit.id = "limit";
+      limit.style.cssText = "position:absolute;top:30px;left:20px;width:230px;height:200px;pointer-events:none";
+      parent.append(limit);
+    });
+
+    const limit = (await page.locator("#limit").boundingBox())!;
+    const handle = rnd.locator(".drag-handle");
+    await move(handle, 250, 250);
+    const bottomRight = (await rnd.boundingBox())!;
+    await dragToViewportCorner(handle);
+    const topLeft = (await rnd.boundingBox())!;
+
+    expect({
+      left: topLeft.x - limit.x,
+      top: topLeft.y - limit.y,
+      right: bottomRight.x + bottomRight.width - limit.x - limit.width,
+      bottom: bottomRight.y + bottomRight.height - limit.y - limit.height,
+    }).toEqual({ left: 0, top: 0, right: 0, bottom: 0 });
+  });
+}
+
 for (const [boundary, options, right] of [
   ["parent", { bounds: "parent" }, 320],
   ["selector", { bounds: "#boundary" }, 320],
