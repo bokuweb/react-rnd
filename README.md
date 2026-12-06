@@ -1,4 +1,9 @@
-<p align="center"><img src ="https://github.com/bokuweb/react-rnd/blob/master/logo.png?raw=true" /></p>
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="./logo-dark.svg">
+    <img src="https://github.com/bokuweb/react-rnd/blob/master/logo.png?raw=true" alt="react-rnd">
+  </picture>
+</p>
 
 <p align="center">A resizable and draggable component for React.</p>
 
@@ -498,8 +503,10 @@ If set to `true`, will allow dragging on non left-button clicks.
 
 ## Test
 
-``` sh
-npm t
+```sh
+pnpm install
+pnpm exec playwright install chromium
+pnpm test
 ```
 
 ## Contribute
