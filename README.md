@@ -156,6 +156,8 @@ see, following example.
 
 The `className` property is used to set the custom `className` of the component.
 
+For content spacing based on child selectors, apply the layout class to an inner wrapper. The outer `Rnd` element also contains resize handles and a temporary overlay during a resize, which can change which children match selectors such as `:first-child`.
+
 #### `style?: { [key: string]: string };`
 
 The `style` property is used to set the custom `style` of the component.
@@ -286,11 +288,9 @@ Set inline styles on the resize handle wrapper.
 
 #### `enableResizing?: ?Enable;`
 
-The `enableResizing` property is used to set the resizable permission of the component.
+Omit `enableResizing` or set it to `true` to enable every resize handle. Set it to `false` to disable every handle.
 
-The permission of `top`, `right`, `bottom`, `left`, `topRight`, `bottomRight`, `bottomLeft`, `topLeft` direction resizing.
-If omitted, all resizer are enabled.
-If you want to permit only right direction resizing, set `{ top:false, right:true, bottom:false, left:false, topRight:false, bottomRight:false, bottomLeft:false, topLeft:false }`.
+With an object, set each direction you want to enable to `true`. An omitted direction is disabled. For example, `{ right: true }` enables only the right handle. To disable only `topRight`, set the other seven directions to `true`.
 
 ``` javascript
 export type Enable = {
