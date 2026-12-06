@@ -162,6 +162,42 @@ for (const [boundary, options, right] of [
   });
 }
 
+for (const scale of [1, 1.5]) {
+  test(`keeps the dragged box inside a bordered parent at scale ${scale}`, async ({ page }) => {
+    const rnd = await mount(page, { bounds: "parent", scale });
+    const boundary = page.locator("#boundary");
+    await boundary.evaluate((node) => {
+      node.style.border = "10px solid";
+    });
+    const { x, y } = (await boundary.boundingBox())!;
+    const handle = rnd.locator(".drag-handle");
+
+    await move(handle, 350, 280);
+    expect(await rnd.boundingBox()).toMatchObject({
+      x: x + 230 * scale,
+      y: y + 190 * scale,
+      width: 100 * scale,
+      height: 80 * scale,
+    });
+    await move(handle, -350, -280);
+    expect(await rnd.boundingBox()).toMatchObject({
+      x: x + 10 * scale,
+      y: y + 10 * scale,
+      width: 100 * scale,
+      height: 80 * scale,
+    });
+  });
+
+  test(`keeps the resized box inside a bordered parent at scale ${scale}`, async ({ page }) => {
+    const rnd = await mount(page, { bounds: "parent", scale });
+    await page.locator("#boundary").evaluate((node) => {
+      node.style.border = "10px solid";
+    });
+    await move(rnd.locator(".resize-right"), 310, 0);
+    await expect(rnd).toHaveCSS("width", "290px");
+  });
+}
+
 test("accounts for a scaled parent when dragging", async ({ page }) => {
   const rnd = await mount(page, { scale: 1.5 });
   await move(rnd.locator(".drag-handle"), 60, 45);

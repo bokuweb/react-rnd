@@ -279,6 +279,8 @@ export class Rnd extends React.PureComponent<Props, State> {
         return (this.getSelfElement()?.ownerDocument.defaultView?.innerHeight ?? 0) / scale;
       case "body":
         return boundary.offsetHeight / scale;
+      case "parent":
+        return boundary.clientHeight;
       default:
         return boundary.offsetHeight;
     }
@@ -291,6 +293,8 @@ export class Rnd extends React.PureComponent<Props, State> {
         return (this.getSelfElement()?.ownerDocument.defaultView?.innerWidth ?? 0) / scale;
       case "body":
         return boundary.offsetWidth / scale;
+      case "parent":
+        return boundary.clientWidth;
       default:
         return boundary.offsetWidth;
     }
@@ -345,16 +349,18 @@ export class Rnd extends React.PureComponent<Props, State> {
     const parentRect = parent.getBoundingClientRect();
     const parentLeft = parentRect.left;
     const parentTop = parentRect.top;
-    const left = (boundaryLeft - parentLeft) / scale;
-    const top = boundaryTop - parentTop;
+    const parentBounds = this.props.bounds === "parent";
+    const left = parentBounds ? boundary.clientLeft : (boundaryLeft - parentLeft) / scale;
+    const top = parentBounds ? boundary.clientTop : boundaryTop - parentTop;
     if (!this.resizable) return;
     this.updateOffsetFromParent();
     const offset = this.offsetFromParent;
+    const offsetTop = parentBounds ? offset.top / scale : offset.top;
     this.setState({
       bounds: {
-        top: top - offset.top,
-        right: left + (boundary.offsetWidth - this.resizable.size.width) - offset.left / scale,
-        bottom: top + (boundary.offsetHeight - this.resizable.size.height) - offset.top,
+        top: top - offsetTop,
+        right: left + this.getOffsetWidth(boundary) - this.resizable.size.width - offset.left / scale,
+        bottom: top + this.getOffsetHeight(boundary) - this.resizable.size.height - offsetTop,
         left: left - offset.left / scale,
       },
     });
@@ -451,8 +457,9 @@ export class Rnd extends React.PureComponent<Props, State> {
         const selfLeft = selfRect.left;
         const selfTop = selfRect.top;
         const boundaryRect = this.props.bounds === "window" ? { left: 0, top: 0 } : boundary.getBoundingClientRect();
-        const boundaryLeft = boundaryRect.left;
-        const boundaryTop = boundaryRect.top;
+        const parentBounds = this.props.bounds === "parent";
+        const boundaryLeft = boundaryRect.left + (parentBounds ? boundary.clientLeft * scale : 0);
+        const boundaryTop = boundaryRect.top + (parentBounds ? boundary.clientTop * scale : 0);
         const offsetWidth = this.getOffsetWidth(boundary);
         const offsetHeight = this.getOffsetHeight(boundary);
         const hasLeft = dir.toLowerCase().endsWith("left");
