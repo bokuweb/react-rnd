@@ -205,6 +205,18 @@ test("keeps controlled position and size after dragging and resizing", async ({ 
   await expectPosition(rnd, 25, 55);
 });
 
+test("starts dragging from the controlled position after a resize is discarded", async ({ page }) => {
+  const rnd = await mount(page, { controlled: true, preventResizeCommit: true });
+  await move(rnd.locator(".resize-left"), -30, 0);
+  await expect(rnd).toHaveCSS("width", "100px");
+  await expectPosition(rnd, 30, 40);
+
+  await rnd.locator(".drag-handle").hover();
+  await page.mouse.down();
+  await expectPosition(rnd, 30, 40);
+  await page.mouse.up();
+});
+
 test("updates size and position through the instance API", async ({ page }) => {
   const rnd = await mount(page);
   await page.evaluate(() => {
