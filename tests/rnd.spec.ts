@@ -56,6 +56,15 @@ async function move(target: Locator, dx: number, dy: number, steps = 1) {
   await mouse.up();
 }
 
+async function dragToViewportCorner(handle: Locator) {
+  const { mouse } = handle.page();
+  await handle.hover();
+  await mouse.down();
+  await mouse.move(12, 12);
+  await mouse.move(8, 8);
+  await mouse.up();
+}
+
 async function expectPosition(rnd: Locator, x: number, y: number) {
   await expect(rnd).toHaveCSS("transform", `matrix(1, 0, 0, 1, ${x}, ${y})`);
 }
@@ -191,7 +200,7 @@ for (const bounds of ["parent", "#boundary"]) {
     const handle = rnd.locator(".drag-handle");
     await move(handle, 350, 280);
     await expectPosition(rnd, 220, 180);
-    await move(handle, -350, -280);
+    await dragToViewportCorner(handle);
     await expectPosition(rnd, 0, 0);
   });
 }
@@ -239,7 +248,7 @@ for (const scale of [1, 1.5]) {
       width: 100 * scale,
       height: 80 * scale,
     });
-    await move(handle, -350, -280);
+    await dragToViewportCorner(handle);
     expect(await rnd.boundingBox()).toMatchObject({
       x: x + 10 * scale,
       y: y + 10 * scale,
