@@ -1,5 +1,5 @@
 import * as React from "react";
-import Draggable, { DraggableProps } from "react-draggable";
+import Draggable, { DraggableProps } from "./drag/Draggable.js";
 import { Enable, Resizable, ResizeDirection } from "re-resizable";
 import { flushSync } from "react-dom";
 
@@ -250,9 +250,8 @@ export class Rnd extends React.PureComponent<Props, State> {
     this.forceUpdate();
   }
 
-  // HACK: To get `react-draggable` state x and y.
   getDraggablePosition(): { x: number; y: number } {
-    const { x, y } = (this.draggable as any).state;
+    const { x, y } = this.draggable.state;
     return { x, y };
   }
 
@@ -521,7 +520,7 @@ export class Rnd extends React.PureComponent<Props, State> {
       }
     }
 
-    const draggableState = this.draggable.state as unknown as { x: number; y: number };
+    const draggableState = this.draggable.state;
     if (newPos.x !== draggableState.x || newPos.y !== draggableState.y) {
       flushSync(() => {
         this.draggable.setState(newPos);

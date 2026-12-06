@@ -7,11 +7,6 @@ settings:
 overrides:
   '@joshwooding/vite-plugin-react-docgen-typescript@0.7.0>glob': 14.0.7
 
-patchedDependencies:
-  react-draggable@4.7.2:
-    hash: 3c88b1fcd9cca76e13ccf1bb4ead6660e7f0e4a2d3d08f944e048c9400ead51e
-    path: patches/react-draggable@4.7.2.patch
-
 importers:
 
   .:
@@ -22,9 +17,6 @@ importers:
       re-resizable:
         specifier: ^6.11.2
         version: 6.11.2(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
-      react-draggable:
-        specifier: 4.7.2
-        version: 4.7.2(patch_hash=3c88b1fcd9cca76e13ccf1bb4ead6660e7f0e4a2d3d08f944e048c9400ead51e)(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
       tslib:
         specifier: 2.9.1
         version: 2.9.1
@@ -47,12 +39,18 @@ importers:
       '@types/node':
         specifier: 22.20.7
         version: 22.20.7
+      '@types/prop-types':
+        specifier: 15.7.15
+        version: 15.7.15
       '@types/react':
         specifier: 18.3.32
         version: 18.3.32
       '@types/react-dom':
         specifier: 18.3.7
         version: 18.3.7(@types/react@18.3.32)
+      clsx:
+        specifier: 2.1.1
+        version: 2.1.1
       cpy-cli:
         specifier: 4.2.0
         version: 4.2.0
@@ -1890,12 +1888,6 @@ packages:
     resolution: {integrity: sha512-5m4nQKp+rZRb09LNH59GM4BxTh9251/ylbKIbpe7TpGxfJ+9kv6BLkLBXIjjspbgbnIBNqlI23tRnTWT0snUIw==}
     peerDependencies:
       react: ^18.3.1
-
-  react-draggable@4.7.2:
-    resolution: {integrity: sha512-pmqDx72EqhMGoJe/x42ZO2wJ9TIz7qJ5OPnFu6lVWWznEuJumlSjR+J0V4tNyDFhUo6dVvv56FeiTqN+arTgnw==}
-    peerDependencies:
-      react: '>= 16.3.0'
-      react-dom: '>= 16.3.0'
 
   react-is@16.13.1:
     resolution: {integrity: sha512-24e6ynE2H+OKt4kqsOvNd8kBpV65zoxbA4BVsEOB3ARVWQki/DHzaUoC5KuON/BiccDaCCTZBuOcfZs70kR8bQ==}
@@ -3919,13 +3911,6 @@ snapshots:
       loose-envify: 1.4.0
       react: 18.3.1
       scheduler: 0.23.2
-
-  react-draggable@4.7.2(patch_hash=3c88b1fcd9cca76e13ccf1bb4ead6660e7f0e4a2d3d08f944e048c9400ead51e)(react-dom@18.3.1(react@18.3.1))(react@18.3.1):
-    dependencies:
-      clsx: 2.1.1
-      prop-types: 15.8.1
-      react: 18.3.1
-      react-dom: 18.3.1(react@18.3.1)
 
   react-is@16.13.1: {}
 
