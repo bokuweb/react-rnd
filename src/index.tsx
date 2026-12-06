@@ -237,6 +237,8 @@ export class Rnd extends React.PureComponent<Props, State> {
   }
 
   componentDidMount() {
+    if (!this.getSelfElement()?.getClientRects().length) return;
+
     this.updateOffsetFromParent();
     const { left, top } = this.offsetFromParent;
     const { x, y } = this.getDraggablePosition();
