@@ -88,6 +88,16 @@ for (const [axis, x, y, deltaX, deltaY] of [
   });
 }
 
+for (const disableDragging of [false, true]) {
+  test(`calls onMouseUp when dragging is ${disableDragging ? "disabled" : "enabled"}`, async ({ page }) => {
+    const rnd = await mount(page, { disableDragging, recordMouseUp: true });
+    await rnd.getByRole("button").click();
+    expect(await page.evaluate(() => window.rndEvents.filter((event) => event.name === "mouseup"))).toEqual([
+      { name: "mouseup", button: 0 },
+    ]);
+  });
+}
+
 test("snaps drag movement to the configured grid", async ({ page }) => {
   const rnd = await mount(page, { dragGrid: [20, 15] });
   await move(rnd.locator(".drag-handle"), 29, 38);

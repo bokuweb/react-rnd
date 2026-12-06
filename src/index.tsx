@@ -212,6 +212,10 @@ export class Rnd extends React.PureComponent<Props, State> {
   resizableElement: { current: HTMLElement | null } = { current: null };
   originalPosition = { x: 0, y: 0 };
 
+  private handleMouseUp = (event: MouseEvent) => {
+    this.props.onMouseUp?.(event);
+  };
+
   constructor(props: Props) {
     super(props);
     this.state = {
@@ -634,8 +638,6 @@ export class Rnd extends React.PureComponent<Props, State> {
         handle={dragHandleClassName ? `.${dragHandleClassName}` : undefined}
         defaultPosition={defaultValue}
         onMouseDown={onMouseDown}
-        // @ts-expect-error
-        onMouseUp={onMouseUp}
         onStart={this.onDragStart}
         onDrag={this.onDrag}
         onStop={this.onDragStop}
@@ -654,9 +656,11 @@ export class Rnd extends React.PureComponent<Props, State> {
         <Resizable
           {...resizableProps}
           ref={(c: Resizable | null) => {
+            this.resizableElement.current?.removeEventListener("mouseup", this.handleMouseUp);
             if (!c) return;
             this.resizable = c;
             this.resizableElement.current = c.resizable;
+            if (onMouseUp) c.resizable?.addEventListener("mouseup", this.handleMouseUp);
           }}
           defaultSize={defaultValue}
           size={this.props.size}
