@@ -167,6 +167,30 @@ const resizableStyle = {
   left: 0,
 };
 
+// Keep the default handles from extending a scrollable parent's bounds.
+const containedHandlesWrapperStyle: React.CSSProperties = {
+  position: "absolute",
+  top: 0,
+  right: 0,
+  bottom: 0,
+  left: 0,
+  contain: "layout",
+  pointerEvents: "none",
+};
+
+const interactiveHandleStyle: React.CSSProperties = { pointerEvents: "auto" };
+
+const containedHandleStyles: HandleStyles = {
+  bottom: interactiveHandleStyle,
+  bottomLeft: interactiveHandleStyle,
+  bottomRight: interactiveHandleStyle,
+  left: interactiveHandleStyle,
+  right: interactiveHandleStyle,
+  top: interactiveHandleStyle,
+  topLeft: interactiveHandleStyle,
+  topRight: interactiveHandleStyle,
+};
+
 const getEnableResizingByFlag = (flag: boolean): Enable => ({
   bottom: flag,
   bottomLeft: flag,
@@ -643,6 +667,13 @@ export class Rnd extends React.PureComponent<Props, State> {
       dragAxis === "y" && dragGrid[0] === 0 ? 1 : dragGrid[0],
       dragAxis === "x" && dragGrid[1] === 0 ? 1 : dragGrid[1],
     ];
+    const containDefaultHandles =
+      bounds === "parent" &&
+      !resizeHandleStyles &&
+      !resizeHandleClasses &&
+      !resizeHandleComponent &&
+      !resizeHandleWrapperClass &&
+      !resizeHandleWrapperStyle;
 
     return (
       <Draggable
@@ -690,11 +721,11 @@ export class Rnd extends React.PureComponent<Props, State> {
           maxHeight={this.state.resizing ? this.state.maxHeight : this.props.maxHeight}
           grid={resizeGrid && [resizeGrid[0] === 0 ? 1 : resizeGrid[0], resizeGrid[1] === 0 ? 1 : resizeGrid[1]]}
           handleWrapperClass={resizeHandleWrapperClass}
-          handleWrapperStyle={resizeHandleWrapperStyle}
+          handleWrapperStyle={containDefaultHandles ? containedHandlesWrapperStyle : resizeHandleWrapperStyle}
           lockAspectRatio={this.props.lockAspectRatio}
           lockAspectRatioExtraWidth={this.props.lockAspectRatioExtraWidth}
           lockAspectRatioExtraHeight={this.props.lockAspectRatioExtraHeight}
-          handleStyles={resizeHandleStyles}
+          handleStyles={containDefaultHandles ? containedHandleStyles : resizeHandleStyles}
           handleClasses={resizeHandleClasses}
           handleComponent={resizeHandleComponent}
           scale={this.props.scale}
