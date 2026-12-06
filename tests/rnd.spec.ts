@@ -44,7 +44,7 @@ async function mount(page: Page, options: FixtureOptions = {}) {
   return page.getByTestId("rnd");
 }
 
-async function move(target: Locator, dx: number, dy: number) {
+async function move(target: Locator, dx: number, dy: number, steps = 1) {
   const box = await target.boundingBox();
   if (!box) throw new Error("Expected an interaction target");
   const x = box.x + box.width / 2;
@@ -52,7 +52,7 @@ async function move(target: Locator, dx: number, dy: number) {
   const { mouse } = target.page();
   await mouse.move(x, y);
   await mouse.down();
-  await mouse.move(x + dx, y + dy);
+  await mouse.move(x + dx, y + dy, { steps });
   await mouse.up();
 }
 
@@ -93,6 +93,17 @@ test("snaps drag movement to the configured grid", async ({ page }) => {
   await move(rnd.locator(".drag-handle"), 29, 38);
   await expectPosition(rnd, 50, 85);
 });
+
+for (const [axis, grid, dx, dy] of [
+  ["x", [20, 0], 60, 0],
+  ["y", [0, 20], 0, 60],
+] as const) {
+  test(`continues snapping along ${axis} with a zero grid step on the blocked axis`, async ({ page }) => {
+    const rnd = await mount(page, { dragAxis: axis, dragGrid: [...grid] });
+    await move(rnd.locator(".drag-handle"), dx, dy, 3);
+    await expectPosition(rnd, 30 + dx, 40 + dy);
+  });
+}
 
 for (const bounds of ["parent", "#boundary"]) {
   test(`clamps dragging to ${bounds} on both edges`, async ({ page }) => {
