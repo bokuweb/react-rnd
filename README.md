@@ -181,6 +181,7 @@ For example, you can set `300`, `'300px'`, `50%`.
 #### `resizeGrid?: [number, number];`
 
 The `resizeGrid` property is used to specify the increments that resizing should snap to. Defaults to `[1, 1]`.
+A zero entry uses the default one-pixel increment on that axis.
 
 #### `dragGrid?: [number, number];`
 
