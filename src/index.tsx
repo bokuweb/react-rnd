@@ -1,5 +1,5 @@
 import * as React from "react";
-import Draggable, { DraggableEventHandler, DraggableProps } from "react-draggable";
+import Draggable, { DraggableProps } from "react-draggable";
 import { Enable, Resizable, ResizeDirection } from "re-resizable";
 import { flushSync } from "react-dom";
 
@@ -18,13 +18,13 @@ export type DraggableData = {
   lastY: number;
 } & Position;
 
-export type RndDragCallback = DraggableEventHandler;
-
 export type RndDragEvent =
   | React.MouseEvent<HTMLElement | SVGElement>
   | React.TouchEvent<HTMLElement | SVGElement>
   | MouseEvent
   | TouchEvent;
+
+export type RndDragCallback = (e: RndDragEvent, data: DraggableData) => void | false;
 
 export type RndResizeStartCallback = (
   e: React.MouseEvent<HTMLElement> | React.TouchEvent<HTMLElement>,

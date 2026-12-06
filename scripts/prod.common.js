@@ -20,5 +20,5 @@ export default {
       'react-draggable': 'Draggable',
     },
   },
-  external: ['react', 're-resizable', 'react-draggable'],
+  external: ['react', 'react-dom', 're-resizable', 'react-draggable'],
 };

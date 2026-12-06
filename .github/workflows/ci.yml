@@ -2,47 +2,18 @@ name: Continuous Integration
 on: [push, pull_request]
 
 jobs:
-  lint:
+  checks:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@master
-      - uses: actions/setup-node@master
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4.3.0
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
         with:
-          node-version: 20
-      - uses: pnpm/action-setup@v2
-        with:
-          version: 9
+          node-version: 22
+          cache: pnpm
       - name: Install dependencies
-        run: pnpm i --frozen-lockfile
-      - name: lint
-        run: pnpm lint
-
-  tsc:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@master
-      - uses: actions/setup-node@master
-        with:
-          node-version: 20
-      - uses: pnpm/action-setup@v2
-        with:
-          version: 9
-      - name: Install dependencies
-        run: pnpm i --frozen-lockfile
-      - name: tsc
-        run: pnpm tsc
-
-  # test:
-  #   runs-on: ubuntu-latest
-  #   steps:
-  #     - uses: actions/checkout@master
-  #     - uses: actions/setup-node@master
-  #       with:
-  #         node-version: 20
-  #     - name: yarn
-  #       run: yarn --frozen-lockfile
-  #     - name: test
-  #       run: |
-  #         export DISPLAY=:99
-  #         Xvfb -ac :99 -screen 0 2080x1024x24 >/dev/null 2>&1 &
-  #         yarn run test
+        run: pnpm install --frozen-lockfile
+      - name: Install Chromium
+        run: pnpm exec playwright install --with-deps chromium
+      - name: Lint, type-check, build, and test
+        run: pnpm test:ci
