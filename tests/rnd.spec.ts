@@ -88,6 +88,37 @@ for (const [axis, x, y, deltaX, deltaY] of [
   });
 }
 
+for (const disableDragging of [false, true]) {
+  test(`calls onMouseUp when dragging is ${disableDragging ? "disabled" : "enabled"}`, async ({ page }) => {
+    const rnd = await mount(page, { disableDragging, recordMouseUp: true });
+    await rnd.getByRole("button").click();
+    expect(await page.evaluate(() => window.rndEvents.filter((event) => event.name === "mouseup"))).toEqual([
+      { name: "mouseup", button: 0 },
+    ]);
+  });
+}
+
+for (const [axis, resizeHandle, x, y] of [
+  ["x", ".resize-left", 70, 40],
+  ["y", ".resize-top", 30, 80],
+] as const) {
+  test(`keeps the blocked ${axis === "x" ? "y" : "x"} position when resizing after a drag`, async ({ page }) => {
+    const rnd = await mount(page, {
+      dragAxis: axis,
+      bounds: "parent",
+      dragGrid: [20, 20],
+      resizeGrid: [20, 20],
+    });
+
+    await move(rnd.locator(".drag-handle"), 40, 40);
+    await expectPosition(rnd, x, y);
+    await rnd.locator(resizeHandle).hover();
+    await page.mouse.down();
+    await expectPosition(rnd, x, y);
+    await page.mouse.up();
+  });
+}
+
 test("snaps drag movement to the configured grid", async ({ page }) => {
   const rnd = await mount(page, { dragGrid: [20, 15] });
   await move(rnd.locator(".drag-handle"), 29, 38);
@@ -219,6 +250,18 @@ test("keeps controlled position and size after dragging and resizing", async ({ 
   await move(rnd.locator(".resize-left"), -30, 0);
   await expect(rnd).toHaveCSS("width", "130px");
   await expectPosition(rnd, 25, 55);
+});
+
+test("starts dragging from the controlled position after a resize is discarded", async ({ page }) => {
+  const rnd = await mount(page, { controlled: true, preventResizeCommit: true });
+  await move(rnd.locator(".resize-left"), -30, 0);
+  await expect(rnd).toHaveCSS("width", "100px");
+  await expectPosition(rnd, 30, 40);
+
+  await rnd.locator(".drag-handle").hover();
+  await page.mouse.down();
+  await expectPosition(rnd, 30, 40);
+  await page.mouse.up();
 });
 
 test("updates size and position through the instance API", async ({ page }) => {
