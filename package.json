@@ -21,7 +21,7 @@
     "build:prod:main": "rollup -c scripts/prod.mjs",
     "build:prod:es5": "rollup -c scripts/prod.es5.mjs",
     "build": "npm-run-all --serial build:prod:* copy:flow",
-    "test": "pnpm build && tsc -p tests/types && node --test tests/package.test.cjs && playwright test",
+    "test": "pnpm build && tsc -p tests/types && node --test tests/package-ssr.cjs && playwright test",
     "copy:flow": "cpy src/index.js.flow lib && cpy src/index.js.flow lib --rename index.es5.js.flow",
     "test:ci": "pnpm lint && pnpm tsc && pnpm test",
     "prepare": "npm run build",
