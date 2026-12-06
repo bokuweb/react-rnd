@@ -348,10 +348,10 @@ export type RndResizeStartCallback = (
   e: SyntheticMouseEvent<HTMLDivElement> | SyntheticTouchEvent<HTMLDivElement>,
   dir: ResizeDirection,
   refToElement: React.ElementRef<'div'>,
-) => void;
+) => void | boolean;
 ```
 
-Calls when resizable component resize start.
+Called when a resize is about to start. Return `false` to cancel it, for example when a right-click opens a context menu.
 
 #### `onResize?: RndResizeCallback;`
 

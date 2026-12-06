@@ -15,6 +15,7 @@ export type FixtureOptions = Pick<
   | "dragGrid"
   | "dragHandleClassName"
   | "enableResizing"
+  | "maxHeight"
   | "maxWidth"
   | "minWidth"
   | "resizeGrid"

@@ -399,6 +399,23 @@ test("resizes a percentage height from the bottom within a sized parent", async 
   });
 });
 
+for (const maxHeight of [156, "156", "156px", "60%"]) {
+  test(`clamps the height to a maximum of ${JSON.stringify(maxHeight)}`, async ({ page }) => {
+    const rnd = await mount(page, {
+      initialHeight: "50%",
+      maxHeight,
+      enableResizing: { bottom: true },
+      disableDragging: true,
+    });
+    await move(rnd.locator(".resize-bottom"), 0, 52);
+    await expect(rnd).toHaveCSS("height", "156px");
+    expect(await page.evaluate(() => window.rndEvents.slice(-1)[0])).toMatchObject({
+      name: "resizeStop",
+      height: 26,
+    });
+  });
+}
+
 test("clamps resizing to the parent boundary", async ({ page }) => {
   const rnd = await mount(page, { bounds: "parent" });
   await move(rnd.locator(".resize-right"), 300, 0);
