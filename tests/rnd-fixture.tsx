@@ -9,12 +9,15 @@ const initialSize = { width: 100, height: 80 };
 
 export type FixtureOptions = Pick<
   Props,
+  | "allowAnyClick"
   | "cancel"
   | "disableDragging"
   | "dragAxis"
   | "dragGrid"
   | "dragHandleClassName"
+  | "dragPositionOffset"
   | "enableResizing"
+  | "enableUserSelectHack"
   | "maxHeight"
   | "maxWidth"
   | "minWidth"
@@ -25,9 +28,10 @@ export type FixtureOptions = Pick<
   frameBoundsElement?: boolean;
   initialHeight?: string;
   nestedDrag?: boolean;
-  stopNestedDragPropagation?: boolean;
+  stopNestedDragFromMove?: number;
   controlled?: boolean;
   preventDrag?: boolean;
+  preventDragCommit?: boolean;
   preventResize?: boolean;
   preventRightResize?: boolean;
   preventResizeCommit?: boolean;
@@ -49,7 +53,9 @@ export type FixtureEvent = {
 declare global {
   interface Window {
     mountRnd(options: FixtureOptions, frame?: HTMLIFrameElement): void;
+    unmountRnd(): void;
     rndEvents: FixtureEvent[];
+    nestedDragMoveCount: number;
     rnd: Rnd | null;
   }
 }
@@ -60,8 +66,9 @@ function Fixture({
   frameDocument,
   initialHeight,
   nestedDrag,
-  stopNestedDragPropagation,
+  stopNestedDragFromMove,
   preventDrag,
+  preventDragCommit,
   preventResize,
   preventResizeCommit,
   preventRightResize,
@@ -110,7 +117,7 @@ function Fixture({
         }}
         onDragStop={(_event, { x, y }) => {
           window.rndEvents.push({ name: "dragStop", x, y });
-          if (controlled) setPosition({ x, y });
+          if (controlled && !preventDragCommit) setPosition({ x, y });
         }}
         onResizeStart={(event, direction) => {
           window.rndEvents.push({ name: "resizeStart", direction });
@@ -139,8 +146,16 @@ function Fixture({
             data-testid="nested-rnd"
             default={{ x: 20, y: 32, width: 70, height: 42 }}
             enableResizing={false}
+            onDragStart={() => {
+              window.nestedDragMoveCount = 0;
+            }}
             onDrag={(event) => {
-              if (stopNestedDragPropagation && "stopImmediatePropagation" in event) {
+              window.nestedDragMoveCount++;
+              if (
+                stopNestedDragFromMove !== undefined &&
+                window.nestedDragMoveCount >= stopNestedDragFromMove &&
+                "stopImmediatePropagation" in event
+              ) {
                 event.stopImmediatePropagation();
               }
             }}
@@ -155,6 +170,7 @@ function Fixture({
 
 const root = createRoot(document.getElementById("root")!);
 window.rndEvents = [];
+window.unmountRnd = () => flushSync(() => root.render(null));
 window.mountRnd = (options, frame) => {
   const frameDocument = frame?.contentDocument;
   const fixture = <Fixture {...options} frameDocument={frameDocument ?? undefined} />;

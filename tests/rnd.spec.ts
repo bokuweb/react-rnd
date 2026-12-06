@@ -1,5 +1,6 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { build } from "esbuild";
+import * as fc from "fast-check";
 import { resolve } from "node:path";
 import type { FixtureOptions } from "./rnd-fixture";
 
@@ -82,6 +83,72 @@ test("drags from its default position in a browser without a process global", as
   ]);
 });
 
+test("applies a mixed-unit drag offset to imperative moves and reports the rendered position", async ({ page }) => {
+  const rnd = await mount(page, { dragPositionOffset: { x: "50%", y: 12 } });
+  await expectPosition(rnd, 30, 40);
+  await page.evaluate(() => window.rnd!.updatePosition({ x: 80, y: 60 }));
+  await expectPosition(rnd, 130, 72);
+  await move(rnd.locator(".drag-handle"), 45, 25);
+  await expectPosition(rnd, 175, 97);
+  expect(await page.evaluate(() => window.rndEvents.slice(1))).toEqual([
+    { name: "drag", x: 175, y: 97, deltaX: 45, deltaY: 25 },
+    { name: "dragStop", x: 175, y: 97 },
+  ]);
+});
+
+test("returns to the controlled position when the caller discards a drag", async ({ page }) => {
+  const rnd = await mount(page, { controlled: true, preventDragCommit: true });
+  const handle = rnd.locator(".drag-handle");
+  await handle.hover();
+  const box = (await handle.boundingBox())!;
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width / 2 + 45, box.y + box.height / 2 + 25);
+  await expectPosition(rnd, 75, 65);
+  await page.mouse.up();
+
+  await expectPosition(rnd, 30, 40);
+  expect(await page.evaluate(() => window.rndEvents.at(-1))).toEqual({ name: "dragStop", x: 75, y: 65 });
+});
+
+test("releases the selection lock when unmounted during a drag", async ({ page }) => {
+  const rnd = await mount(page, { enableUserSelectHack: true });
+  await rnd.locator(".drag-handle").hover();
+  await page.mouse.down();
+  await expect(page.locator("body")).toHaveClass(/react-draggable-transparent-selection/);
+
+  await page.evaluate(() => window.unmountRnd());
+  await expect(rnd).toHaveCount(0);
+  await expect(page.locator("body")).not.toHaveClass(/react-draggable-transparent-selection/);
+  await page.mouse.move(200, 180);
+  await page.mouse.up();
+  expect(await page.evaluate(() => window.rndEvents)).toEqual([{ name: "dragStart" }]);
+
+  await mount(page);
+  await move(rnd.locator(".drag-handle"), 45, 25);
+  await expectPosition(rnd, 75, 65);
+});
+
+test("honors allowAnyClick for middle-button drags", async ({ page }) => {
+  const rnd = await mount(page);
+  const handle = rnd.locator(".drag-handle");
+
+  async function dragWithMiddleButton() {
+    await handle.hover();
+    const box = (await handle.boundingBox())!;
+    await page.mouse.down({ button: "middle" });
+    await page.mouse.move(box.x + box.width / 2 + 45, box.y + box.height / 2 + 25);
+    await page.mouse.up({ button: "middle" });
+  }
+
+  await dragWithMiddleButton();
+  await expectPosition(rnd, 30, 40);
+  expect(await page.evaluate(() => window.rndEvents)).toEqual([]);
+
+  await mount(page, { allowAnyClick: true });
+  await dragWithMiddleButton();
+  await expectPosition(rnd, 75, 65);
+});
+
 for (const [axis, x, y, deltaX, deltaY] of [
   ["x", 75, 40, 45, 0],
   ["y", 30, 65, 0, 25],
@@ -97,6 +164,64 @@ for (const [axis, x, y, deltaX, deltaY] of [
   });
 }
 
+test("keeps generated mouse drags consistent with axes, grids, and scale", async ({ page }) => {
+  const expectCase = expect.configure({ timeout: 1_000 });
+  const signedDistance = fc
+    .tuple(fc.boolean(), fc.integer({ min: 6, max: 24 }))
+    .map(([negative, halfDistance]) => (negative ? -2 : 2) * halfDistance);
+  const gridStep = fc.integer({ min: 2, max: 12 });
+  const geometry = fc.oneof(
+    fc.constantFrom(0.5, 1, 1.5, 2).map((scale) => ({ scale, dragGrid: undefined })),
+    fc.tuple(gridStep, gridStep).map((dragGrid) => ({ scale: 1, dragGrid })),
+  );
+
+  await fc.assert(
+    fc.asyncProperty(
+      fc.record({
+        axis: fc.constantFrom("both" as const, "x" as const, "y" as const),
+        dx: signedDistance,
+        dy: signedDistance,
+        geometry,
+      }),
+      async ({ axis, dx, dy, geometry: { scale, dragGrid } }) => {
+        await page.evaluate(() => {
+          window.unmountRnd();
+          window.rndEvents.length = 0;
+        });
+        const rnd = await mount(page, { dragAxis: axis, scale, dragGrid, enableResizing: false });
+        const handle = rnd.locator(".drag-handle");
+        const box = await handle.boundingBox();
+        if (!box) throw new Error("Expected a drag handle");
+        const startX = box.x + box.width / 2;
+        const startY = box.y + box.height / 2;
+        const [gridX, gridY] = dragGrid ?? [1, 1];
+        const deltaX = axis === "y" ? 0 : Math.round(dx / gridX) * gridX;
+        const deltaY = axis === "x" ? 0 : Math.round(dy / gridY) * gridY;
+        const x = 30 + deltaX;
+        const y = 40 + deltaY;
+        const transform = `matrix(1, 0, 0, 1, ${x}, ${y})`;
+
+        await page.mouse.move(startX, startY);
+        await page.mouse.down();
+        try {
+          await page.mouse.move(startX + dx * scale, startY + dy * scale);
+          await expectCase(rnd).toHaveCSS("transform", transform);
+        } finally {
+          await page.mouse.up();
+        }
+
+        await expectCase.poll(() => page.evaluate(() => window.rndEvents)).toEqual([
+          { name: "dragStart" },
+          { name: "drag", x, y, deltaX, deltaY },
+          { name: "dragStop", x, y },
+        ]);
+        await expectCase(rnd).toHaveCSS("transform", transform);
+      },
+    ),
+    { seed: 1007, numRuns: 24 },
+  );
+});
+
 for (const disableDragging of [false, true]) {
   test(`calls onMouseUp when dragging is ${disableDragging ? "disabled" : "enabled"}`, async ({ page }) => {
     const rnd = await mount(page, { disableDragging, recordMouseUp: true });
@@ -110,7 +235,11 @@ for (const disableDragging of [false, true]) {
 test.describe("canceling a parent drag from a nested Rnd", () => {
   test.use({ hasTouch: true });
 
-  async function moveByTouch(target: Locator, dx: number, dy: number, beforeRelease?: () => Promise<void>) {
+  async function moveByTouch(
+    target: Locator,
+    offsets: ReadonlyArray<{ x: number; y: number }>,
+    afterMove?: (index: number) => Promise<void>,
+  ) {
     const box = await target.boundingBox();
     if (!box) throw new Error("Expected a touch interaction target");
     const x = box.x + box.width / 2;
@@ -119,12 +248,17 @@ test.describe("canceling a parent drag from a nested Rnd", () => {
     const session = await page.context().newCDPSession(page);
     try {
       await session.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] });
-      await session.send("Input.dispatchTouchEvent", {
-        type: "touchMove",
-        touchPoints: [{ x: x + dx, y: y + dy }],
-      });
-      if (beforeRelease) await beforeRelease();
-      await session.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+      try {
+        for (const [index, offset] of offsets.entries()) {
+          await session.send("Input.dispatchTouchEvent", {
+            type: "touchMove",
+            touchPoints: [{ x: x + offset.x, y: y + offset.y }],
+          });
+          if (afterMove) await afterMove(index);
+        }
+      } finally {
+        await session.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+      }
     } finally {
       await session.detach();
     }
@@ -140,7 +274,9 @@ test.describe("canceling a parent drag from a nested Rnd", () => {
         enableResizing: false,
       });
       const inner = page.getByTestId("nested-rnd");
-      const drag = input === "touch" ? moveByTouch : move;
+      const drag = input === "touch"
+        ? (target: Locator, x: number, y: number) => moveByTouch(target, [{ x, y }])
+        : move;
 
       await drag(inner, 40, 30);
       await expectPosition(outer, 30, 40);
@@ -158,19 +294,19 @@ test.describe("canceling a parent drag from a nested Rnd", () => {
     const outer = await mount(page, {
       controlled: true,
       nestedDrag: true,
-      stopNestedDragPropagation: true,
+      stopNestedDragFromMove: 1,
       enableResizing: false,
     });
     const inner = page.getByTestId("nested-rnd");
 
-    await moveByTouch(inner, 40, 30, async () => {
+    await moveByTouch(inner, [{ x: 40, y: 30 }], async () => {
       await expectPosition(inner, 60, 62);
       await expectPosition(outer, 30, 40);
     });
     await expectPosition(outer, 30, 40);
     await expectPosition(inner, 60, 62);
 
-    await moveByTouch(outer.locator(".drag-handle"), 40, 30);
+    await moveByTouch(outer.locator(".drag-handle"), [{ x: 40, y: 30 }]);
     await expectPosition(outer, 70, 70);
   });
 
@@ -179,10 +315,52 @@ test.describe("canceling a parent drag from a nested Rnd", () => {
     const outer = await mount(page, { controlled: true, nestedDrag: true, enableResizing: false });
     const inner = page.getByTestId("nested-rnd");
 
-    await moveByTouch(inner, 40, 30);
+    await moveByTouch(inner, [{ x: 40, y: 30 }]);
     await expectPosition(outer, 70, 70);
     await expectPosition(inner, 60, 62);
   });
+
+  for (const [label, stopNestedDragFromMove] of [
+    ["blocks both moves", 1],
+    ["blocks the final move", 2],
+    ["allows both moves", undefined],
+  ] as const) {
+    test(`preserves the last delivered touch position when a child ${label}`, async ({ browserName, page }) => {
+      test.skip(browserName !== "chromium", "Native touch dragging uses Chromium CDP");
+      const distance = fc.oneof(fc.integer({ min: -32, max: -16 }), fc.integer({ min: 16, max: 32 }));
+      const delta = fc.record({ x: distance, y: distance });
+
+      await fc.assert(fc.asyncProperty(delta, delta, async (first, second) => {
+        await page.evaluate(() => {
+          window.unmountRnd();
+          window.rndEvents = [];
+        });
+        const outer = await mount(page, {
+          controlled: true,
+          nestedDrag: true,
+          stopNestedDragFromMove,
+          enableResizing: false,
+        });
+        const offsets = [first, { x: first.x + second.x, y: first.y + second.y }];
+        let expected = { x: 30, y: 40 };
+
+        await moveByTouch(page.getByTestId("nested-rnd"), offsets, async (index) => {
+          const moveNumber = index + 1;
+          await expect.poll(() => page.evaluate(() => window.nestedDragMoveCount)).toBe(moveNumber);
+          if (stopNestedDragFromMove === undefined || moveNumber < stopNestedDragFromMove) {
+            const offset = offsets[index];
+            expected = { x: 30 + offset.x, y: 40 + offset.y };
+          }
+          await expectPosition(outer, expected.x, expected.y);
+        });
+
+        await expect.poll(() => page.evaluate(() => window.rndEvents.at(-1)?.name)).toBe("dragStop");
+        const stopped = await page.evaluate(() => window.rndEvents.filter(({ name }) => name === "dragStop"));
+        expect(stopped).toEqual([{ name: "dragStop", ...expected }]);
+        await expectPosition(outer, expected.x, expected.y);
+      }), { seed: 981, numRuns: 8 });
+    });
+  }
 });
 
 for (const [axis, resizeHandle, x, y] of [
@@ -267,7 +445,22 @@ for (const [axis, grid, dx, dy] of [
 ] as const) {
   test(`continues snapping along ${axis} with a zero grid step on the blocked axis`, async ({ page }) => {
     const rnd = await mount(page, { dragAxis: axis, dragGrid: [...grid] });
-    await move(rnd.locator(".drag-handle"), dx, dy, 3);
+    const handle = rnd.locator(".drag-handle");
+    const box = (await handle.boundingBox())!;
+    const x = box.x + box.width / 2;
+    const y = box.y + box.height / 2;
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    try {
+      for (const step of [1, 2, 3]) {
+        const offsetX = dx * step / 3;
+        const offsetY = dy * step / 3;
+        await page.mouse.move(x + offsetX, y + offsetY);
+        await expectPosition(rnd, 30 + offsetX, 40 + offsetY);
+      }
+    } finally {
+      await page.mouse.up();
+    }
     await expectPosition(rnd, 30 + dx, 40 + dy);
   });
 }

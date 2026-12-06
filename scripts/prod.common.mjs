@@ -5,7 +5,7 @@ import typescript from 'rollup-plugin-typescript2';
 export default {
   input: 'src/index.tsx',
   plugins: [
-    nodeResolve({ resolveOnly: ['react-draggable', 'clsx'] }),
+    nodeResolve({ resolveOnly: ['clsx'] }),
     typescript({
       tsconfig: 'tsconfig.json',
       exclude: ['*.d.ts', 'stories'],

@@ -1,5 +1,7 @@
 react-draggable 4.7.2
 
+Source in src/drag is based on https://github.com/react-grid-layout/react-draggable/tree/272f29b3ce9d785d580e2e8e0439b14956aff971/lib.
+
 (MIT License)
 
 Copyright (c) 2014-2016 Matt Zabriskie. All rights reserved.
