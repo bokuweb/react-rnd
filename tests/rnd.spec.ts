@@ -566,6 +566,42 @@ for (const scale of [1, 1.5]) {
   });
 }
 
+test("does not extend a scrollable parent when dragging a bounded box to its edge", async ({ page }) => {
+  const rnd = await mount(page, { bounds: "parent", useDefaultResizeHandles: true });
+  const boundary = page.locator("#boundary");
+  await boundary.evaluate((node) => {
+    node.style.border = "10px solid";
+    node.style.overflow = "auto";
+  });
+
+  await move(rnd.locator(".drag-handle"), 350, 280);
+  await expectPosition(rnd, 220, 180);
+  const { scrollWidth, scrollHeight, clientWidth, clientHeight } = await boundary.evaluate((node) => ({
+    scrollWidth: node.scrollWidth,
+    scrollHeight: node.scrollHeight,
+    clientWidth: node.clientWidth,
+    clientHeight: node.clientHeight,
+  }));
+  expect([scrollWidth, scrollHeight]).toEqual([clientWidth, clientHeight]);
+});
+
+test("keeps the outer half of the default resize handle interactive", async ({ page }) => {
+  const rnd = await mount(page, { bounds: "parent", useDefaultResizeHandles: true });
+  const box = await rnd.boundingBox();
+  if (!box) throw new Error("Expected an interaction target");
+
+  const x = box.x + box.width + 3;
+  const y = box.y + box.height / 2;
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  try {
+    await page.mouse.move(x + 30, y);
+    await expect(rnd).toHaveCSS("width", "130px");
+  } finally {
+    await page.mouse.up();
+  }
+});
+
 for (const scale of [1, 1.5]) {
   test(`keeps window drag bounds in the viewport after scrolling at scale ${scale}`, async ({ page }) => {
     await page.setViewportSize({ width: 640, height: 480 });
