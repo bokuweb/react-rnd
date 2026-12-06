@@ -1,5 +1,20 @@
 # Changelog
 
+## v10.5.4
+
+### Fixes
+
+- Keep the parent in place when a nested Rnd stops propagation of a touch drag, including when the finger lifts (#981).
+- Correct drag and resize bounds in scaled, bordered, and scrolled containers and in iframe portals.
+- Preserve the initial position when Rnd mounts hidden, the fixed axis during resize, and the controlled position when a resize is discarded.
+- Keep snapping on the enabled axis when the other grid step is zero. Honor canceled resize starts and deliver `onMouseUp` from the resizable element.
+
+### Package
+
+- Remove the `react-draggable` npm dependency and update `re-resizable` to 6.11.3.
+- Declare the tested minimum of React and React DOM 16.14.
+- Ship Flow declarations for both entry points and allow default positions without dimensions in TypeScript.
+
 ## v10.5.3
 
 - Upgrade `react-draggable` to `4.5.0`
