@@ -530,6 +530,110 @@ for (const [boundary, options, right] of [
   });
 }
 
+type BoundedParentLayout = { scale: number; borders: [number, number, number, number] };
+
+const boundedParentLayout: fc.Arbitrary<BoundedParentLayout> = fc.record({
+  scale: fc.constantFrom(0.5, 1, 1.5, 2),
+  borders: fc.tuple(
+    fc.integer({ min: 0, max: 16 }),
+    fc.integer({ min: 0, max: 16 }),
+    fc.integer({ min: 0, max: 16 }),
+    fc.integer({ min: 0, max: 16 }),
+  ),
+});
+
+async function mountBoundedRnd(page: Page, { scale, borders }: BoundedParentLayout) {
+  await page.evaluate(() => window.unmountRnd());
+  const rnd = await mount(page, { bounds: "parent", scale });
+  const edges = await page.locator("#boundary").evaluate((parent, { scale, borders }) => {
+    parent.style.margin = "140px";
+    parent.style.borderStyle = "solid";
+    parent.style.borderWidth = borders.map((value) => `${value}px`).join(" ");
+    const rect = parent.getBoundingClientRect();
+    const left = rect.left + parent.clientLeft * scale;
+    const top = rect.top + parent.clientTop * scale;
+    return { left, top, right: left + parent.clientWidth * scale, bottom: top + parent.clientHeight * scale };
+  }, { scale, borders });
+  return { rnd, edges };
+}
+
+function boundingEdges(rnd: Locator) {
+  return rnd.evaluate((node) => {
+    const { left, top, right, bottom } = node.getBoundingClientRect();
+    return { left, top, right, bottom };
+  });
+}
+
+test("keeps generated drag gestures within the content edges of the parent", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 980 });
+  const expectCase = expect.configure({ timeout: 1_000 });
+
+  await fc.assert(fc.asyncProperty(boundedParentLayout, fc.boolean(), async (layout, reverse) => {
+    const { rnd, edges } = await mountBoundedRnd(page, layout);
+    const corners = [
+      { x: 12, y: 12, horizontal: "left", vertical: "top" },
+      { x: 1200, y: 900, horizontal: "right", vertical: "bottom" },
+    ] as const;
+    const targets = reverse ? [corners[1], corners[0]] : corners;
+    await rnd.locator(".drag-handle").hover();
+    await page.mouse.down();
+    try {
+      for (const { x, y, horizontal, vertical } of targets) {
+        await page.mouse.move(x, y);
+        await expectCase.poll(async () => {
+          const tile = await boundingEdges(rnd);
+          return Math.max(Math.abs(tile[horizontal] - edges[horizontal]), Math.abs(tile[vertical] - edges[vertical]));
+        }).toBeLessThan(0.5);
+      }
+    } finally {
+      await page.mouse.up();
+    }
+    const { horizontal, vertical } = targets[1];
+    const final = await boundingEdges(rnd);
+    expectCase(final[horizontal]).toBeCloseTo(edges[horizontal], 0);
+    expectCase(final[vertical]).toBeCloseTo(edges[vertical], 0);
+  }), { seed: 706, numRuns: 16 });
+});
+
+test("keeps generated resizes bounded and holds the other edges in place", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 980 });
+  const expectCase = expect.configure({ timeout: 1_000 });
+
+  await fc.assert(fc.asyncProperty(
+    boundedParentLayout,
+    fc.constantFrom("left", "right", "top", "bottom"),
+    async (layout, direction) => {
+      const { rnd, edges } = await mountBoundedRnd(page, layout);
+      const before = await boundingEdges(rnd);
+      const handle = rnd.locator(`.resize-${direction}`);
+      const box = (await handle.boundingBox())!;
+      const x = box.x + box.width / 2;
+      const y = box.y + box.height / 2;
+      const target = {
+        left: [12, y],
+        right: [1200, y],
+        top: [x, 12],
+        bottom: [x, 900],
+      } as const;
+      await page.mouse.move(x, y);
+      await page.mouse.down();
+      try {
+        const [targetX, targetY] = target[direction];
+        await page.mouse.move(targetX, targetY);
+        await expectCase.poll(async () => (await boundingEdges(rnd))[direction])
+          .toBeCloseTo(edges[direction], 0);
+      } finally {
+        await page.mouse.up();
+      }
+      const after = await boundingEdges(rnd);
+      expectCase(after[direction]).toBeCloseTo(edges[direction], 0);
+      for (const edge of ["left", "right", "top", "bottom"] as const) {
+        if (edge !== direction) expectCase(after[edge]).toBeCloseTo(before[edge], 0);
+      }
+    },
+  ), { seed: 765, numRuns: 16 });
+});
+
 for (const scale of [1, 1.5]) {
   test(`keeps the dragged box inside a bordered parent at scale ${scale}`, async ({ page }) => {
     const rnd = await mount(page, { bounds: "parent", scale });
