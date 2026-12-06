@@ -179,18 +179,26 @@ const containedHandlesWrapperStyle: React.CSSProperties = {
   pointerEvents: "none",
 };
 
-const interactiveHandleStyle: React.CSSProperties = { pointerEvents: "auto" };
+function getDefaultHandleStyles(contained: boolean): HandleStyles {
+  const pointerEvents: "auto" | undefined = contained ? "auto" : undefined;
+  const horizontal = { maxHeight: "calc(5px + 25%)", pointerEvents };
+  const vertical = { maxWidth: "calc(5px + 25%)", pointerEvents };
+  const corner = { maxWidth: "calc(10px + 25%)", maxHeight: "calc(10px + 25%)", pointerEvents };
 
-const containedHandleStyles: HandleStyles = {
-  bottom: interactiveHandleStyle,
-  bottomLeft: interactiveHandleStyle,
-  bottomRight: interactiveHandleStyle,
-  left: interactiveHandleStyle,
-  right: interactiveHandleStyle,
-  top: interactiveHandleStyle,
-  topLeft: interactiveHandleStyle,
-  topRight: interactiveHandleStyle,
-};
+  return {
+    bottom: horizontal,
+    bottomLeft: corner,
+    bottomRight: corner,
+    left: vertical,
+    right: vertical,
+    top: horizontal,
+    topLeft: corner,
+    topRight: corner,
+  };
+}
+
+const defaultHandleStyles = getDefaultHandleStyles(false);
+const containedHandleStyles = getDefaultHandleStyles(true);
 
 const getEnableResizingByFlag = (flag: boolean): Enable => ({
   bottom: flag,
@@ -668,13 +676,14 @@ export class Rnd extends React.PureComponent<Props, State> {
       dragAxis === "y" && dragGrid[0] === 0 ? 1 : dragGrid[0],
       dragAxis === "x" && dragGrid[1] === 0 ? 1 : dragGrid[1],
     ];
-    const containDefaultHandles =
-      bounds === "parent" &&
+    const usesDefaultHandles =
       !resizeHandleStyles &&
       !resizeHandleClasses &&
       !resizeHandleComponent &&
       !resizeHandleWrapperClass &&
       !resizeHandleWrapperStyle;
+    const containDefaultHandles = usesDefaultHandles && bounds === "parent";
+    const defaultStyles = containDefaultHandles ? containedHandleStyles : defaultHandleStyles;
 
     return (
       <Draggable
@@ -726,7 +735,7 @@ export class Rnd extends React.PureComponent<Props, State> {
           lockAspectRatio={this.props.lockAspectRatio}
           lockAspectRatioExtraWidth={this.props.lockAspectRatioExtraWidth}
           lockAspectRatioExtraHeight={this.props.lockAspectRatioExtraHeight}
-          handleStyles={containDefaultHandles ? containedHandleStyles : resizeHandleStyles}
+          handleStyles={usesDefaultHandles ? defaultStyles : resizeHandleStyles}
           handleClasses={resizeHandleClasses}
           handleComponent={resizeHandleComponent}
           scale={this.props.scale}

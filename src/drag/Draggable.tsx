@@ -249,7 +249,10 @@ class Draggable extends React.Component<Partial<DraggableProps>, DraggableState>
     }
   }
 
+  private mounted = false;
+
   componentDidMount() {
+    this.mounted = true;
     // Check to see if the element passed is an instanceof SVGElement
     if(typeof window.SVGElement !== 'undefined' && this.findDOMNode() instanceof window.SVGElement) {
       this.setState({isElementSVG: true});
@@ -257,6 +260,7 @@ class Draggable extends React.Component<Partial<DraggableProps>, DraggableState>
   }
 
   componentWillUnmount() {
+    this.mounted = false;
     if (this.state.dragging) {
       this.setState({dragging: false}); // prevents invariant if unmounted while dragging
     }
@@ -342,7 +346,7 @@ class Draggable extends React.Component<Partial<DraggableProps>, DraggableState>
 
     // Short-circuit if user's callback killed it.
     const shouldContinue = this.props.onStop(e, createDraggableData(this, coreData));
-    if (shouldContinue === false) return false;
+    if (shouldContinue === false || !this.mounted) return false;
 
     log('Draggable: onDragStop: %j', coreData);
 
