@@ -19,10 +19,10 @@ const App = () => {
       style={style}
       size={size}
       position={position}
-      onDragStop={(e, d) => {
+      onDragStop={(_event, d) => {
         updatePosition({ x: d.x, y: d.y });
       }}
-      onResizeStop={(e, direction, ref, delta, position) => {
+      onResizeStop={(_event, _direction, ref, _delta, position) => {
         updateSize({
           width: Number(ref.style.width),
           height: Number(ref.style.height),

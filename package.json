@@ -15,18 +15,18 @@
     "component"
   ],
   "scripts": {
-    "lint": "tslint -c tslint.json 'src/index.tsx'",
+    "lint": "eslint src/index.tsx",
     "flow": "flow",
     "tsc": "tsc -p tsconfig.json --noEmit --skipLibCheck",
-    "build:prod:main": "rollup -c scripts/prod.js",
-    "build:prod:es5": "rollup -c scripts/prod.es5.js",
+    "build:prod:main": "rollup -c scripts/prod.mjs",
+    "build:prod:es5": "rollup -c scripts/prod.es5.mjs",
     "build": "npm-run-all --serial build:prod:* copy:flow",
     "test": "pnpm build && playwright test",
     "copy:flow": "cpy src/index.js.flow lib && cpy src/index.js.flow lib --rename index.es5.js.flow",
     "test:ci": "pnpm lint && pnpm tsc && pnpm test",
     "prepare": "npm run build",
-    "storybook": "start-storybook -p 6016",
-    "build-storybook": "build-storybook -o docs/stories",
+    "storybook": "storybook dev -p 6016",
+    "build-storybook": "storybook build -o docs/stories",
     "deploy": "npm run build-storybook && gh-pages -d docs"
   },
   "repository": {
@@ -40,51 +40,27 @@
   },
   "homepage": "https://github.com/bokuweb/react-rnd",
   "devDependencies": {
-    "@babel/cli": "7.17.6",
-    "@babel/core": "7.17.5",
-    "@babel/plugin-proposal-class-properties": "7.16.7",
-    "@babel/plugin-transform-modules-commonjs": "7.16.8",
-    "@babel/preset-env": "7.24.4",
-    "@babel/preset-react": "7.16.7",
-    "@babel/preset-typescript": "7.16.7",
-    "@babel/traverse": "7.17.3",
-    "@babel/types": "7.17.0",
-    "@emotion/core": "11.0.0",
+    "@eslint/js": "10.0.1",
     "@playwright/test": "1.65.2",
-    "@storybook/addon-actions": "6.5.16",
-    "@storybook/addon-info": "5.3.21",
-    "@storybook/addon-links": "6.5.16",
-    "@storybook/addon-options": "5.3.21",
-    "@storybook/react": "6.5.16",
+    "@rollup/plugin-replace": "6.0.3",
+    "@storybook/react-vite": "10.6.10",
     "@types/node": "22.20.7",
     "@types/react": "18.3.32",
     "@types/react-dom": "18.3.7",
-    "@types/storybook__addon-actions": "5.2.1",
-    "@types/storybook__react": "5.2.1",
-    "babel-core": "7.0.0-bridge.0",
-    "babel-eslint": "10.1.0",
-    "babel-loader": "8.2.3",
     "cpy-cli": "4.2.0",
     "esbuild": "0.28.2",
-    "gh-pages": "3.2.3",
-    "light-ts-loader": "1.1.2",
+    "eslint": "10.16.0",
+    "gh-pages": "6.3.0",
     "npm-run-all2": "5.0.2",
     "prettier": "2.8.8",
     "react": "18.3.1",
     "react-dom": "18.3.1",
-    "rollup": "1.32.1",
-    "@rollup/plugin-babel": "5.0.0",
-    "rollup-plugin-commonjs": "10.1.0",
-    "rollup-plugin-node-globals": "1.4.0",
-    "@rollup/plugin-node-resolve": "6.0.0",
-    "rollup-plugin-replace": "2.2.0",
-    "rollup-plugin-typescript2": "0.22.0",
-    "rollup-watch": "4.3.1",
-    "tslint": "6.1.3",
-    "tslint-eslint-rules": "5.4.0",
-    "tslint-plugin-prettier": "2.3.0",
-    "tslint-react": "5.0.0",
-    "typescript": "5.9.3"
+    "rollup": "4.70.0",
+    "rollup-plugin-typescript2": "0.37.0",
+    "storybook": "10.6.10",
+    "typescript": "5.9.3",
+    "typescript-eslint": "8.74.0",
+    "vite": "7.3.8"
   },
   "files": [
     "lib"
@@ -98,5 +74,10 @@
     "react": ">=16.3.0",
     "react-dom": ">=16.3.0"
   },
-  "packageManager": "pnpm@10.26.2+sha512.0e308ff2005fc7410366f154f625f6631ab2b16b1d2e70238444dd6ae9d630a8482d92a451144debc492416896ed16f7b114a86ec68b8404b2443869e68ffda6"
+  "packageManager": "pnpm@10.26.2+sha512.0e308ff2005fc7410366f154f625f6631ab2b16b1d2e70238444dd6ae9d630a8482d92a451144debc492416896ed16f7b114a86ec68b8404b2443869e68ffda6",
+  "pnpm": {
+    "overrides": {
+      "@joshwooding/vite-plugin-react-docgen-typescript@0.7.0>glob": "14.0.7"
+    }
+  }
 }

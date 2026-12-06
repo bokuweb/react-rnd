@@ -1,4 +1,4 @@
-import replace from 'rollup-plugin-replace';
+import replace from '@rollup/plugin-replace';
 import typescript from 'rollup-plugin-typescript2';
 
 export default {
@@ -8,7 +8,7 @@ export default {
       tsconfig: 'tsconfig.json',
       exclude: ['*.d.ts', 'stories'],
     }),
-    replace({ 'process.env.NODE_ENV': JSON.stringify('production') }),
+    replace({ preventAssignment: true, 'process.env.NODE_ENV': JSON.stringify('production') }),
   ],
   output: {
     sourcemap: true,
