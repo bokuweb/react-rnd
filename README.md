@@ -506,7 +506,7 @@ If set to `true`, will allow dragging on non left-button clicks.
 
 ```sh
 pnpm install
-pnpm exec playwright install chromium
+pnpm exec playwright install chromium firefox webkit
 pnpm test
 ```
 
