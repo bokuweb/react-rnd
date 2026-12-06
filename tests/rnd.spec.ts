@@ -153,6 +153,27 @@ test("snaps drag movement to the configured grid", async ({ page }) => {
   await expectPosition(rnd, 50, 85);
 });
 
+test("reports the snapped position when a controlled drag stops off grid", async ({ page }) => {
+  const rnd = await mount(page, { controlled: true, dragGrid: [50, 50] });
+  const handle = rnd.locator(".drag-handle");
+  const box = (await handle.boundingBox())!;
+  const x = box.x + box.width / 2;
+  const y = box.y + box.height / 2;
+
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x + 52, y + 16);
+  await expectPosition(rnd, 80, 40);
+
+  await handle.dispatchEvent("mouseup", { button: 0, clientX: x + 58, clientY: y + 18 });
+  await page.mouse.up();
+
+  await expectPosition(rnd, 80, 40);
+  expect(await page.evaluate(() => window.rndEvents.filter(({ name }) => name === "dragStop"))).toEqual([
+    { name: "dragStop", x: 80, y: 40 },
+  ]);
+});
+
 for (const [axis, grid, dx, dy] of [
   ["x", [20, 0], 60, 0],
   ["y", [0, 20], 0, 60],
@@ -291,6 +312,19 @@ test("does not begin a drag when disabled", async ({ page }) => {
   expect(await page.evaluate(() => window.rndEvents)).toEqual([]);
 });
 
+test("leaves the tile in place after a control-click and permits the next drag", async ({ page }) => {
+  const rnd = await mount(page);
+  const handle = rnd.locator(".drag-handle");
+
+  await handle.click({ modifiers: ["Control"] });
+  await page.mouse.move(180, 120);
+  await expectPosition(rnd, 30, 40);
+  expect(await page.evaluate(() => window.rndEvents)).toEqual([]);
+
+  await move(handle, 40, 20);
+  await expectPosition(rnd, 70, 60);
+});
+
 test("can cancel a drag in onDragStart", async ({ page }) => {
   const rnd = await mount(page, { preventDrag: true });
   await move(rnd.locator(".drag-handle"), 45, 25);
@@ -318,6 +352,51 @@ test("cancels resizing without starting a drag", async ({ page }) => {
   await expectPosition(rnd, 30, 40);
   await expect(rnd).toHaveCSS("width", "100px");
   await expect(rnd).toHaveCSS("height", "80px");
+});
+
+test("can veto a right-button resize while permitting a left-button resize on the same handle", async ({ page }) => {
+  const rnd = await mount(page, { preventRightResize: true });
+  const handle = rnd.locator(".resize-right");
+  await handle.hover();
+  const box = (await handle.boundingBox())!;
+  await page.mouse.down({ button: "right" });
+  await page.mouse.move(box.x + box.width / 2 + 40, box.y + box.height / 2);
+  await page.mouse.up({ button: "right" });
+
+  await expect(rnd).toHaveCSS("width", "100px");
+  await expectPosition(rnd, 30, 40);
+  expect(await page.evaluate(() => window.rndEvents)).toEqual([{ name: "resizeStart", direction: "right" }]);
+
+  await move(handle, 40, 0);
+  await expect(rnd).toHaveCSS("width", "140px");
+  expect(await page.evaluate(() => window.rndEvents.map(({ name }) => name))).toEqual([
+    "resizeStart",
+    "resizeStart",
+    "resize",
+    "resizeStop",
+  ]);
+});
+
+test("resizes a percentage height from the bottom within a sized parent", async ({ page }) => {
+  const rnd = await mount(page, { initialHeight: "50%", enableResizing: { bottom: true }, disableDragging: true });
+  const bottomHandle = rnd.locator(".resize-bottom");
+  await expect(rnd).toHaveCSS("height", "130px");
+
+  await move(bottomHandle, 0, 26);
+  await expect(rnd).toHaveCSS("height", "156px");
+  await expectPosition(rnd, 30, 40);
+
+  await move(bottomHandle, 0, -52);
+  await expect(rnd).toHaveCSS("height", "104px");
+  await expectPosition(rnd, 30, 40);
+  expect(await page.evaluate(() => window.rndEvents.slice(-1)[0])).toEqual({
+    name: "resizeStop",
+    direction: "bottom",
+    width: 0,
+    height: -52,
+    x: 30,
+    y: 40,
+  });
 });
 
 test("clamps resizing to the parent boundary", async ({ page }) => {
@@ -366,6 +445,12 @@ test("renders only enabled resize handles", async ({ page }) => {
   const rnd = await mount(page, { enableResizing: { right: true } });
   await expect(rnd.locator(".resize-right")).toBeVisible();
   await expect(rnd.locator(".resize-left, .resize-top")).toHaveCount(0);
+});
+
+test("renders resize handles without placing block elements inside a span", async ({ page }) => {
+  const rnd = await mount(page);
+  await expect(rnd.locator(".resize-top, .resize-right, .resize-bottom, .resize-left")).toHaveCount(4);
+  await expect(rnd.locator("span div")).toHaveCount(0);
 });
 
 test("keeps controlled position and size after dragging and resizing", async ({ page }) => {

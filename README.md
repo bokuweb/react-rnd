@@ -276,11 +276,11 @@ type HandleComponent = {
 
 #### `resizeHandleWrapperClass?: string;`
 
-The `resizeHandleWrapperClass` property is used to set css class name of resize handle wrapper(`span`) element.
+Set a CSS class on the resize handle wrapper.
 
 #### `resizeHandleWrapperStyle?: Style;`
 
-The `resizeHandleWrapperStyle` property is used to set css class name of resize handle wrapper(`span`) element.
+Set inline styles on the resize handle wrapper.
 
 #### `enableResizing?: ?Enable;`
 
