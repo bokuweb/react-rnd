@@ -1,4 +1,4 @@
-import common from './prod.common';
+import common from './prod.common.mjs';
 
 export default Object.assign({}, common, {
   output: {
