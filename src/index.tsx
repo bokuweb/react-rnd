@@ -678,7 +678,7 @@ export class Rnd extends React.PureComponent<Props, State> {
           minHeight={this.props.minHeight}
           maxWidth={this.state.resizing ? this.state.maxWidth : this.props.maxWidth}
           maxHeight={this.state.resizing ? this.state.maxHeight : this.props.maxHeight}
-          grid={resizeGrid}
+          grid={resizeGrid && [resizeGrid[0] === 0 ? 1 : resizeGrid[0], resizeGrid[1] === 0 ? 1 : resizeGrid[1]]}
           handleWrapperClass={resizeHandleWrapperClass}
           handleWrapperStyle={resizeHandleWrapperStyle}
           lockAspectRatio={this.props.lockAspectRatio}

@@ -237,6 +237,30 @@ test("snaps resizing to a grid and honors minimum and maximum width", async ({ p
   await expect(rnd).toHaveCSS("width", "80px");
 });
 
+test("keeps the right edge anchored when the vertical resize grid is zero", async ({ page }) => {
+  const rnd = await mount(page, { resizeGrid: [20, 0] });
+  await move(rnd.locator(".resize-left"), -24, 0);
+  await expectPosition(rnd, 10, 40);
+  await expect(rnd).toHaveCSS("width", "120px");
+  await expect(rnd).toHaveCSS("height", "80px");
+  expect(await page.evaluate(() => window.rndEvents.slice(-1)[0])).toEqual({
+    name: "resizeStop",
+    direction: "left",
+    width: 20,
+    height: 0,
+    x: 10,
+    y: 40,
+  });
+});
+
+test("keeps the bottom edge anchored when the horizontal resize grid is zero", async ({ page }) => {
+  const rnd = await mount(page, { resizeGrid: [0, 20] });
+  await move(rnd.locator(".resize-top"), 0, -24);
+  await expectPosition(rnd, 30, 20);
+  await expect(rnd).toHaveCSS("width", "100px");
+  await expect(rnd).toHaveCSS("height", "100px");
+});
+
 test("renders only enabled resize handles", async ({ page }) => {
   const rnd = await mount(page, { enableResizing: { right: true } });
   await expect(rnd.locator(".resize-right")).toBeVisible();
