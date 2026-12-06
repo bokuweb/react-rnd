@@ -82,6 +82,72 @@ test("drags from its default position in a browser without a process global", as
   ]);
 });
 
+test("applies a mixed-unit drag offset to imperative moves and reports the rendered position", async ({ page }) => {
+  const rnd = await mount(page, { dragPositionOffset: { x: "50%", y: 12 } });
+  await expectPosition(rnd, 30, 40);
+  await page.evaluate(() => window.rnd!.updatePosition({ x: 80, y: 60 }));
+  await expectPosition(rnd, 130, 72);
+  await move(rnd.locator(".drag-handle"), 45, 25);
+  await expectPosition(rnd, 175, 97);
+  expect(await page.evaluate(() => window.rndEvents.slice(1))).toEqual([
+    { name: "drag", x: 175, y: 97, deltaX: 45, deltaY: 25 },
+    { name: "dragStop", x: 175, y: 97 },
+  ]);
+});
+
+test("returns to the controlled position when the caller discards a drag", async ({ page }) => {
+  const rnd = await mount(page, { controlled: true, preventDragCommit: true });
+  const handle = rnd.locator(".drag-handle");
+  await handle.hover();
+  const box = (await handle.boundingBox())!;
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width / 2 + 45, box.y + box.height / 2 + 25);
+  await expectPosition(rnd, 75, 65);
+  await page.mouse.up();
+
+  await expectPosition(rnd, 30, 40);
+  expect(await page.evaluate(() => window.rndEvents.at(-1))).toEqual({ name: "dragStop", x: 75, y: 65 });
+});
+
+test("releases the selection lock when unmounted during a drag", async ({ page }) => {
+  const rnd = await mount(page, { enableUserSelectHack: true });
+  await rnd.locator(".drag-handle").hover();
+  await page.mouse.down();
+  await expect(page.locator("body")).toHaveClass(/react-draggable-transparent-selection/);
+
+  await page.evaluate(() => window.unmountRnd());
+  await expect(rnd).toHaveCount(0);
+  await expect(page.locator("body")).not.toHaveClass(/react-draggable-transparent-selection/);
+  await page.mouse.move(200, 180);
+  await page.mouse.up();
+  expect(await page.evaluate(() => window.rndEvents)).toEqual([{ name: "dragStart" }]);
+
+  await mount(page);
+  await move(rnd.locator(".drag-handle"), 45, 25);
+  await expectPosition(rnd, 75, 65);
+});
+
+test("honors allowAnyClick for middle-button drags", async ({ page }) => {
+  const rnd = await mount(page);
+  const handle = rnd.locator(".drag-handle");
+
+  async function dragWithMiddleButton() {
+    await handle.hover();
+    const box = (await handle.boundingBox())!;
+    await page.mouse.down({ button: "middle" });
+    await page.mouse.move(box.x + box.width / 2 + 45, box.y + box.height / 2 + 25);
+    await page.mouse.up({ button: "middle" });
+  }
+
+  await dragWithMiddleButton();
+  await expectPosition(rnd, 30, 40);
+  expect(await page.evaluate(() => window.rndEvents)).toEqual([]);
+
+  await mount(page, { allowAnyClick: true });
+  await dragWithMiddleButton();
+  await expectPosition(rnd, 75, 65);
+});
+
 for (const [axis, x, y, deltaX, deltaY] of [
   ["x", 75, 40, 45, 0],
   ["y", 30, 65, 0, 25],

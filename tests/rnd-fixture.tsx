@@ -9,12 +9,15 @@ const initialSize = { width: 100, height: 80 };
 
 export type FixtureOptions = Pick<
   Props,
+  | "allowAnyClick"
   | "cancel"
   | "disableDragging"
   | "dragAxis"
   | "dragGrid"
   | "dragHandleClassName"
+  | "dragPositionOffset"
   | "enableResizing"
+  | "enableUserSelectHack"
   | "maxHeight"
   | "maxWidth"
   | "minWidth"
@@ -28,6 +31,7 @@ export type FixtureOptions = Pick<
   stopNestedDragPropagation?: boolean;
   controlled?: boolean;
   preventDrag?: boolean;
+  preventDragCommit?: boolean;
   preventResize?: boolean;
   preventRightResize?: boolean;
   preventResizeCommit?: boolean;
@@ -49,6 +53,7 @@ export type FixtureEvent = {
 declare global {
   interface Window {
     mountRnd(options: FixtureOptions, frame?: HTMLIFrameElement): void;
+    unmountRnd(): void;
     rndEvents: FixtureEvent[];
     rnd: Rnd | null;
   }
@@ -62,6 +67,7 @@ function Fixture({
   nestedDrag,
   stopNestedDragPropagation,
   preventDrag,
+  preventDragCommit,
   preventResize,
   preventResizeCommit,
   preventRightResize,
@@ -110,7 +116,7 @@ function Fixture({
         }}
         onDragStop={(_event, { x, y }) => {
           window.rndEvents.push({ name: "dragStop", x, y });
-          if (controlled) setPosition({ x, y });
+          if (controlled && !preventDragCommit) setPosition({ x, y });
         }}
         onResizeStart={(event, direction) => {
           window.rndEvents.push({ name: "resizeStart", direction });
@@ -155,6 +161,7 @@ function Fixture({
 
 const root = createRoot(document.getElementById("root")!);
 window.rndEvents = [];
+window.unmountRnd = () => flushSync(() => root.render(null));
 window.mountRnd = (options, frame) => {
   const frameDocument = frame?.contentDocument;
   const fixture = <Fixture {...options} frameDocument={frameDocument ?? undefined} />;
