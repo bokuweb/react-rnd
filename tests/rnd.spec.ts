@@ -237,6 +237,32 @@ for (const scale of [1, 1.5]) {
   });
 }
 
+for (const scale of [1, 1.5]) {
+  test(`keeps window drag bounds in the viewport after scrolling at scale ${scale}`, async ({ page }) => {
+    await page.setViewportSize({ width: 640, height: 480 });
+    const rnd = await mount(page, { bounds: "window", scale });
+    await page.evaluate(() => {
+      document.body.style.cssText = "width: 1800px; height: 1600px";
+      const boundary = document.getElementById("boundary")!;
+      boundary.style.marginLeft = "500px";
+      boundary.style.marginTop = "400px";
+      window.scrollTo(300, 300);
+    });
+    await expect.poll(() => page.evaluate(() => [window.scrollX, window.scrollY])).toEqual([300, 300]);
+
+    const first = (await rnd.boundingBox())!;
+    await move(rnd, 30 - first.x - first.width / 2, 30 - first.y - first.height / 2);
+    const topLeft = (await rnd.boundingBox())!;
+    expect(topLeft.x).toBeCloseTo(0);
+    expect(topLeft.y).toBeCloseTo(0);
+
+    await move(rnd, 610 - topLeft.x - topLeft.width / 2, 450 - topLeft.y - topLeft.height / 2);
+    const bottomRight = (await rnd.boundingBox())!;
+    expect(bottomRight.x + bottomRight.width).toBeCloseTo(640);
+    expect(bottomRight.y + bottomRight.height).toBeCloseTo(480);
+  });
+}
+
 test("accounts for a scaled parent when dragging", async ({ page }) => {
   const rnd = await mount(page, { scale: 1.5 });
   await move(rnd.locator(".drag-handle"), 60, 45);

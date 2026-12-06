@@ -309,9 +309,10 @@ export class Rnd extends React.PureComponent<Props, State> {
     const pos = this.getDraggablePosition();
     this.originalPosition = pos;
     if (!this.props.bounds) return;
-    const ownerDocument = this.getSelfElement()?.ownerDocument;
+    const self = this.getSelfElement();
+    const ownerDocument = self?.ownerDocument;
     const ownerWindow = ownerDocument?.defaultView;
-    if (!ownerDocument || !ownerWindow) return;
+    if (!self || !ownerDocument || !ownerWindow) return;
     const parent = this.getParent();
     const scale = this.props.scale as number;
     let boundary;
@@ -328,14 +329,11 @@ export class Rnd extends React.PureComponent<Props, State> {
       const bottom = (ownerDocument.body.offsetHeight - this.resizable.size.height * scale) / scale + top;
       return this.setState({ bounds: { top, right, bottom, left } });
     } else if (this.props.bounds === "window") {
-      if (!this.resizable) return;
-      const parentRect = parent.getBoundingClientRect();
-      const parentLeft = parentRect.left;
-      const parentTop = parentRect.top;
-      const left = -(parentLeft - parent.offsetLeft * scale) / scale;
-      const top = -(parentTop - parent.offsetTop * scale) / scale;
-      const right = (ownerWindow.innerWidth - this.resizable.size.width * scale) / scale + left;
-      const bottom = (ownerWindow.innerHeight - this.resizable.size.height * scale) / scale + top;
+      const rect = self.getBoundingClientRect();
+      const left = pos.x - rect.left / scale;
+      const top = pos.y - rect.top / scale;
+      const right = pos.x + (ownerWindow.innerWidth - rect.right) / scale;
+      const bottom = pos.y + (ownerWindow.innerHeight - rect.bottom) / scale;
       return this.setState({ bounds: { top, right, bottom, left } });
     } else if (typeof this.props.bounds === "string") {
       boundary = ownerDocument.querySelector(this.props.bounds);
