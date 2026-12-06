@@ -37,9 +37,13 @@ test("the packed package renders with its minimum React peers", (t) => {
     [
       "-e",
       `
+      const assert = require("node:assert/strict");
+      const { createRequire } = require("node:module");
       const React = require("react");
       const { renderToString } = require("react-dom/server");
       const { Rnd } = require("react-rnd");
+      const requireFromRnd = createRequire(require.resolve("react-rnd"));
+      assert.throws(() => requireFromRnd.resolve("react-draggable"), { code: "MODULE_NOT_FOUND" });
       console.log(renderToString(React.createElement(Rnd, { enableResizing: false },
         React.createElement("span", null, "Panel"))));
     `,
