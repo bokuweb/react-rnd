@@ -418,8 +418,48 @@ test("snaps drag movement to the configured grid", async ({ page }) => {
   await expectPosition(rnd, 50, 85);
 });
 
+test("reports a zero stop delta when the pointer is released without moving", async ({ page }) => {
+  const rnd = await mount(page, { controlled: true, recordDragStopDelta: true });
+  const handle = rnd.locator(".drag-handle");
+  const box = (await handle.boundingBox())!;
+  const x = box.x + box.width / 2;
+  const y = box.y + box.height / 2;
+
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x + 40, y + 20);
+  await expectPosition(rnd, 70, 60);
+  await page.mouse.up();
+
+  const stopped = await page.evaluate(() => window.rndEvents.filter(({ name }) => name === "dragStop"));
+  expect(stopped).toEqual([{ name: "dragStop", x: 70, y: 60, deltaX: 0, deltaY: 0 }]);
+});
+
+for (const [axis, deltaY] of [["both", -4], ["x", 0]] as const) {
+  test(`reports release movement since the last drag event for the ${axis} axis option`, async ({ page }) => {
+    const rnd = await mount(page, { controlled: true, dragAxis: axis, recordDragStopDelta: true });
+    const handle = rnd.locator(".drag-handle");
+    const box = (await handle.boundingBox())!;
+    const x = box.x + box.width / 2;
+    const y = box.y + box.height / 2;
+    const dragY = axis === "x" ? 40 : 60;
+
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x + 40, y + 20);
+    await expectPosition(rnd, 70, dragY);
+
+    await handle.dispatchEvent("mouseup", { button: 0, clientX: x + 48, clientY: y + 16 });
+    await page.mouse.up();
+
+    const stopped = await page.evaluate(() => window.rndEvents.filter(({ name }) => name === "dragStop"));
+    expect(stopped).toEqual([{ name: "dragStop", x: 78, y: dragY + deltaY, deltaX: 8, deltaY }]);
+    await expectPosition(rnd, 78, dragY + deltaY);
+  });
+}
+
 test("reports the snapped position when a controlled drag stops off grid", async ({ page }) => {
-  const rnd = await mount(page, { controlled: true, dragGrid: [50, 50] });
+  const rnd = await mount(page, { controlled: true, dragGrid: [50, 50], recordDragStopDelta: true });
   const handle = rnd.locator(".drag-handle");
   const box = (await handle.boundingBox())!;
   const x = box.x + box.width / 2;
@@ -435,7 +475,7 @@ test("reports the snapped position when a controlled drag stops off grid", async
 
   await expectPosition(rnd, 80, 40);
   expect(await page.evaluate(() => window.rndEvents.filter(({ name }) => name === "dragStop"))).toEqual([
-    { name: "dragStop", x: 80, y: 40 },
+    { name: "dragStop", x: 80, y: 40, deltaX: 0, deltaY: 0 },
   ]);
 });
 
@@ -808,6 +848,27 @@ test("renders only enabled resize handles", async ({ page }) => {
   const rnd = await mount(page, { enableResizing: { right: true } });
   await expect(rnd.locator(".resize-right")).toBeVisible();
   await expect(rnd.locator(".resize-left, .resize-top")).toHaveCount(0);
+});
+
+test("requires a direction to be enabled when using a resize handle map", async ({ page }) => {
+  const rnd = await mount(page);
+  await expect(rnd.locator(".resize-left")).toBeVisible();
+
+  async function pressTopRight() {
+    await page.evaluate(() => { window.rndEvents.length = 0; });
+    const box = await rnd.boundingBox();
+    if (!box) throw new Error("Expected a resize target");
+    await page.mouse.click(box.x + box.width + 3, box.y - 3);
+    return page.evaluate(() => window.rndEvents.filter(({ name }) => name === "resizeStart"));
+  }
+
+  expect(await pressTopRight()).toEqual([{ name: "resizeStart", direction: "topRight" }]);
+  await mount(page, { enableResizing: { topRight: false } });
+  await expect(rnd.locator(".resize-left")).toHaveCount(0);
+  expect(await pressTopRight()).toEqual([]);
+  await mount(page, { enableResizing: { topRight: false, left: true } });
+  await expect(rnd.locator(".resize-left")).toBeVisible();
+  expect(await pressTopRight()).toEqual([]);
 });
 
 test("renders resize handles without placing block elements inside a span", async ({ page }) => {
