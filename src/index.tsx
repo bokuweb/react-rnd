@@ -318,14 +318,13 @@ export class Rnd extends React.PureComponent<Props, State> {
       const bottom = (document.body.offsetHeight - this.resizable.size.height * scale) / scale + top;
       return this.setState({ bounds: { top, right, bottom, left } });
     } else if (this.props.bounds === "window") {
-      if (!this.resizable) return;
-      const parentRect = parent.getBoundingClientRect();
-      const parentLeft = parentRect.left;
-      const parentTop = parentRect.top;
-      const left = -(parentLeft - parent.offsetLeft * scale) / scale;
-      const top = -(parentTop - parent.offsetTop * scale) / scale;
-      const right = (window.innerWidth - this.resizable.size.width * scale) / scale + left;
-      const bottom = (window.innerHeight - this.resizable.size.height * scale) / scale + top;
+      const self = this.getSelfElement();
+      if (!self) return;
+      const rect = self.getBoundingClientRect();
+      const left = pos.x - rect.left / scale;
+      const top = pos.y - rect.top / scale;
+      const right = pos.x + (window.innerWidth - rect.right) / scale;
+      const bottom = pos.y + (window.innerHeight - rect.bottom) / scale;
       return this.setState({ bounds: { top, right, bottom, left } });
     } else if (typeof this.props.bounds === "string") {
       boundary = document.querySelector(this.props.bounds);
