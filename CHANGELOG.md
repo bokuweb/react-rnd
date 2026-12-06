@@ -1,5 +1,13 @@
 # Changelog
 
+## v10.5.6
+
+### Fixes
+
+- Require an unmodified left-button press to start a mouse drag by default. Set `allowAnyClick` to allow modified presses and other mouse buttons (#872, #1012).
+- Avoid a React warning when `onDragStop` synchronously unmounts the component (#216, #1012).
+- Keep the center of small elements draggable while preserving edge and corner resizing with the default handles (#974, #1012).
+
 ## v10.5.5
 
 ### Fixes
