@@ -1,7 +1,7 @@
 import * as React from 'react';
 import PropTypes from 'prop-types';
 import ReactDOM from 'react-dom';
-import {matchesSelectorAndParentsTo, addEvent, removeEvent, addUserSelectStyles, getTouchIdentifier,
+import {matchesSelectorAndParentsTo, addEvent, removeEvent, addUserSelectStyles, getTouchIdentifier, isScrollbarPress,
         scheduleRemoveUserSelectStyles} from './utils/domFns.js';
 import {createCoreData, getControlPosition, snapToGrid} from './utils/positionFns.js';
 import {dontSetMe} from './utils/shims.js';
@@ -362,6 +362,9 @@ export default class DraggableCore extends React.Component<Partial<DraggableCore
       (this.props.cancel && matchesSelectorAndParentsTo(e.target as Node, this.props.cancel, thisNode))) {
       return;
     }
+
+    const mouseEvent = (e as MouseTouchEvent & {nativeEvent?: MouseEvent}).nativeEvent ?? e;
+    if (e.type === 'mousedown' && isScrollbarPress(e.target as Node, mouseEvent)) return;
 
     // Prevent scrolling on mobile devices, like ipad/iphone.
     // Important that this is after handle/cancel.

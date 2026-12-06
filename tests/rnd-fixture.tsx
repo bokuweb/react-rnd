@@ -38,6 +38,7 @@ export type FixtureOptions = Pick<
   preventResizeCommit?: boolean;
   recordDragStopDelta?: boolean;
   recordMouseUp?: boolean;
+  scrollbarDirection?: "ltr" | "rtl";
 };
 
 export type FixtureEvent = {
@@ -77,6 +78,7 @@ function Fixture({
   preventRightResize,
   recordDragStopDelta,
   recordMouseUp,
+  scrollbarDirection,
   ...options
 }: FixtureOptions & { frameDocument?: Document }) {
   const [position, setPosition] = React.useState(initialPosition);
@@ -145,9 +147,25 @@ function Fixture({
         <div className="drag-handle" style={{ height: 24 }}>
           Drag handle
         </div>
-        <button className="cancel" type="button">
-          Button
-        </button>
+        {scrollbarDirection ? (
+          <div
+            data-testid="scroller"
+            style={{
+              border: "3px solid",
+              direction: scrollbarDirection,
+              height: 46,
+              overflow: "scroll",
+              scrollbarGutter: "stable",
+              width: 82,
+            }}
+          >
+            <div style={{ height: 200, width: 200 }}>Scrollable content</div>
+          </div>
+        ) : (
+          <button className="cancel" type="button">
+            Button
+          </button>
+        )}
         {nestedDrag && (
           <Rnd
             className="nested-tile"
