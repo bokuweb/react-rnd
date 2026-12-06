@@ -508,7 +508,7 @@ class YourComponent extends Component {
 
 #### `allowAnyClick?: boolean`
 
-If set to `true`, will allow dragging on non left-button clicks.
+By default, only an unmodified left-button press starts a mouse drag. Set to `true` to also allow other mouse buttons and presses with Alt, Control, Meta, or Shift held.
 
 ## Test
 
