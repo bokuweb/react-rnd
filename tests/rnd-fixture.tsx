@@ -25,6 +25,7 @@ export type FixtureOptions = Pick<
   frameBoundsElement?: boolean;
   initialHeight?: string;
   nestedDrag?: boolean;
+  stopNestedDragPropagation?: boolean;
   controlled?: boolean;
   preventDrag?: boolean;
   preventResize?: boolean;
@@ -59,6 +60,7 @@ function Fixture({
   frameDocument,
   initialHeight,
   nestedDrag,
+  stopNestedDragPropagation,
   preventDrag,
   preventResize,
   preventResizeCommit,
@@ -137,6 +139,11 @@ function Fixture({
             data-testid="nested-rnd"
             default={{ x: 20, y: 32, width: 70, height: 42 }}
             enableResizing={false}
+            onDrag={(event) => {
+              if (stopNestedDragPropagation && "stopImmediatePropagation" in event) {
+                event.stopImmediatePropagation();
+              }
+            }}
           >
             Nested tile
           </Rnd>
