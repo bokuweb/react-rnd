@@ -23,6 +23,7 @@ export type FixtureOptions = Pick<
   bounds?: string;
   controlled?: boolean;
   preventDrag?: boolean;
+  preventResize?: boolean;
 };
 
 export type FixtureEvent = {
@@ -44,7 +45,7 @@ declare global {
   }
 }
 
-function Fixture({ controlled, preventDrag, ...options }: FixtureOptions) {
+function Fixture({ controlled, preventDrag, preventResize, ...options }: FixtureOptions) {
   const [position, setPosition] = React.useState(initialPosition);
   const [size, setSize] = React.useState(initialSize);
 
@@ -82,6 +83,7 @@ function Fixture({ controlled, preventDrag, ...options }: FixtureOptions) {
         }}
         onResizeStart={(_event, direction) => {
           window.rndEvents.push({ name: "resizeStart", direction });
+          if (preventResize) return false;
         }}
         onResize={(_event, direction, _element, { width, height }, { x, y }) => {
           window.rndEvents.push({ name: "resize", direction, width, height, x, y });
