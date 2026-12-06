@@ -309,7 +309,9 @@ The `disableDragging` property disables dragging completely.
 
 #### `cancel?: string;`
 
-The `cancel` property disables specifies a selector to be used to prevent drag initialization (e.g. `.body`).
+Set `cancel` to a CSS selector for elements that should not start a drag.
+
+When nesting `Rnd` components, give the child a class such as `className="nested-tile"` and set `cancel=".nested-tile"` on the parent. A mouse or touch drag that starts on the child then moves only the child.
 
 #### `dragAxis?: 'x' | 'y' | 'both' | 'none'`
 

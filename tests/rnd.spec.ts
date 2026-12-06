@@ -107,6 +107,52 @@ for (const disableDragging of [false, true]) {
   });
 }
 
+test.describe("canceling a parent drag from a nested Rnd", () => {
+  test.use({ hasTouch: true });
+
+  async function moveByTouch(target: Locator, dx: number, dy: number) {
+    const box = await target.boundingBox();
+    if (!box) throw new Error("Expected a touch interaction target");
+    const x = box.x + box.width / 2;
+    const y = box.y + box.height / 2;
+    const page = target.page();
+    const session = await page.context().newCDPSession(page);
+    try {
+      await session.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] });
+      await session.send("Input.dispatchTouchEvent", {
+        type: "touchMove",
+        touchPoints: [{ x: x + dx, y: y + dy }],
+      });
+      await session.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    } finally {
+      await session.detach();
+    }
+  }
+
+  for (const input of ["mouse", "touch"] as const) {
+    test(`moves only the draggable on which a ${input} drag starts`, async ({ browserName, page }) => {
+      test.skip(input === "touch" && browserName !== "chromium", "Native touch dragging uses Chromium CDP");
+      const outer = await mount(page, {
+        cancel: ".nested-tile",
+        controlled: true,
+        nestedDrag: true,
+        enableResizing: false,
+      });
+      const inner = page.getByTestId("nested-rnd");
+      const drag = input === "touch" ? moveByTouch : move;
+
+      await drag(inner, 40, 30);
+      await expectPosition(outer, 30, 40);
+      await expectPosition(inner, 60, 62);
+      expect(await page.evaluate(() => window.rndEvents)).toEqual([]);
+
+      await drag(outer.locator(".drag-handle"), 40, 30);
+      await expectPosition(outer, 70, 70);
+      await expectPosition(inner, 60, 62);
+    });
+  }
+});
+
 for (const [axis, resizeHandle, x, y] of [
   ["x", ".resize-left", 70, 40],
   ["y", ".resize-top", 30, 80],

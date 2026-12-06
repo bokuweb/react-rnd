@@ -24,6 +24,7 @@ export type FixtureOptions = Pick<
   bounds?: string;
   frameBoundsElement?: boolean;
   initialHeight?: string;
+  nestedDrag?: boolean;
   controlled?: boolean;
   preventDrag?: boolean;
   preventResize?: boolean;
@@ -57,6 +58,7 @@ function Fixture({
   frameBoundsElement,
   frameDocument,
   initialHeight,
+  nestedDrag,
   preventDrag,
   preventResize,
   preventResizeCommit,
@@ -129,6 +131,16 @@ function Fixture({
         <button className="cancel" type="button">
           Button
         </button>
+        {nestedDrag && (
+          <Rnd
+            className="nested-tile"
+            data-testid="nested-rnd"
+            default={{ x: 20, y: 32, width: 70, height: 42 }}
+            enableResizing={false}
+          >
+            Nested tile
+          </Rnd>
+        )}
       </Rnd>
     </div>
   );
