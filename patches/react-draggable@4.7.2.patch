@@ -1,89 +1,93 @@
 diff --git a/build/cjs/chunk-ACOTSM7X.mjs b/build/cjs/chunk-ACOTSM7X.mjs
 --- a/build/cjs/chunk-ACOTSM7X.mjs
 +++ b/build/cjs/chunk-ACOTSM7X.mjs
-@@ -362,6 +362,7 @@
+@@ -362,6 +362,23 @@
    }
  };
  var dragEventFor = eventsFor.mouse;
-+const touchGestures = new WeakMap();
++var touchDragsByStart = /* @__PURE__ */ new WeakMap();
++function touchDragForStart(event, identifier) {
++  let drags = touchDragsByStart.get(event);
++  if (!drags) {
++    drags = /* @__PURE__ */ new Map();
++    touchDragsByStart.set(event, drags);
++  }
++  let drag = drags.get(identifier);
++  if (!drag) {
++    drag = {};
++    drags.set(identifier, drag);
++  }
++  return drag;
++}
++function changedTouch(event, identifier) {
++  return Array.from(event.changedTouches).some((touch) => touch.identifier === identifier);
++}
  var DraggableCore = class extends React.Component {
    constructor() {
      super(...arguments);
-@@ -395,6 +396,21 @@
-       if (shouldUpdate === false || this.mounted === false) return;
-       if (this.props.enableUserSelectHack) addUserSelectStyles(ownerDocument, this.props.nonce);
+@@ -397,10 +414,16 @@
        this.dragging = true;
-+      this.touchGesture = undefined;
-+      this.lastTouchMove = undefined;
-+      if (e.type === "touchstart") {
-+        let gestures = touchGestures.get(e);
-+        if (!gestures) {
-+          gestures = new Map();
-+          touchGestures.set(e, gestures);
-+        }
-+        let gesture = gestures.get(touchIdentifier);
-+        if (!gesture) {
-+          gesture = {};
-+          gestures.set(touchIdentifier, gesture);
-+        }
-+        this.touchGesture = gesture;
-+      }
        this.lastX = x;
        this.lastY = y;
++      this.touchDrag = e.type === "touchstart" && typeof touchIdentifier === "number" ? touchDragForStart(e, touchIdentifier) : void 0;
++      this.lastDeliveredTouchMove = void 0;
        addEvent(ownerDocument, dragEventFor.move, this.handleDrag);
-@@ -404,6 +420,10 @@
+       addEvent(ownerDocument, dragEventFor.stop, this.handleDragStop);
+     };
+     this.handleDrag = (e) => {
++      if (this.touchDrag && e.type === "touchmove" && changedTouch(e, this.touchIdentifier)) {
++        this.touchDrag.lastMove = e;
++        this.lastDeliveredTouchMove = e;
++      }
        const position = getControlPosition(e, this.touchIdentifier, this);
        if (position == null) return;
        let { x, y } = position;
-+      if (e.type === "touchmove" && this.touchGesture &&
-+          Array.from(e.changedTouches).some(touch => touch.identifier === this.touchIdentifier)) {
-+        this.touchGesture.lastMove = this.lastTouchMove = e;
-+      }
-       if (Array.isArray(this.props.grid)) {
-         let deltaX = x - this.lastX, deltaY = y - this.lastY;
-         [deltaX, deltaY] = snapToGrid(this.props.grid, deltaX, deltaY);
-@@ -429,10 +449,16 @@
+@@ -429,10 +452,13 @@
      };
      this.handleDragStop = (e) => {
        if (!this.dragging) return;
-+      if (e.type === "touchend" &&
-+          !Array.from(e.changedTouches).some(touch => touch.identifier === this.touchIdentifier)) return;
-       const position = getControlPosition(e, this.touchIdentifier, this);
+-      const position = getControlPosition(e, this.touchIdentifier, this);
++      const touchDrag = e.type === "touchend" ? this.touchDrag : void 0;
++      if (touchDrag && !changedTouch(e, this.touchIdentifier)) return;
++      const moveWasStopped = touchDrag && touchDrag.lastMove !== this.lastDeliveredTouchMove;
++      const position = moveWasStopped ? { x: this.lastX, y: this.lastY } : getControlPosition(e, this.touchIdentifier, this);
        if (position == null) return;
        let { x, y } = position;
 -      if (Array.isArray(this.props.grid)) {
-+      const missedTouchMove = e.type === "touchend" && this.touchGesture?.lastMove !== this.lastTouchMove;
-+      if (missedTouchMove) {
-+        x = this.lastX;
-+        y = this.lastY;
-+      } else if (Array.isArray(this.props.grid)) {
++      if (!moveWasStopped && Array.isArray(this.props.grid)) {
          let deltaX = x - this.lastX || 0;
          let deltaY = y - this.lastY || 0;
          [deltaX, deltaY] = snapToGrid(this.props.grid, deltaX, deltaY);
-@@ -448,6 +474,8 @@
-       }
-       log_default("DraggableCore: handleDragStop: %j", coreEvent);
+@@ -450,6 +476,8 @@
        this.dragging = false;
-+      this.touchGesture = undefined;
-+      this.lastTouchMove = undefined;
        this.lastX = NaN;
        this.lastY = NaN;
++      this.touchDrag = void 0;
++      this.lastDeliveredTouchMove = void 0;
        if (thisNode) {
-@@ -478,7 +506,7 @@
+         log_default("DraggableCore: Removing handlers");
+         removeEvent(thisNode.ownerDocument, dragEventFor.move, this.handleDrag);
+@@ -478,11 +506,13 @@
      this.mounted = true;
      const thisNode = this.findDOMNode();
      if (thisNode) {
 -      addEvent(thisNode, eventsFor.touch.start, this.onTouchStart, { passive: false });
-+      addEvent(thisNode, eventsFor.touch.start, this.onTouchStart, { passive: false, capture: false });
++      addEvent(thisNode, eventsFor.touch.start, this.onTouchStart, { capture: false, passive: false });
      }
    }
    componentWillUnmount() {
-@@ -490,7 +518,7 @@
+     this.mounted = false;
++    this.touchDrag = void 0;
++    this.lastDeliveredTouchMove = void 0;
+     const thisNode = this.findDOMNode();
+     if (thisNode) {
+       const { ownerDocument } = thisNode;
+@@ -490,7 +520,7 @@
        removeEvent(ownerDocument, eventsFor.touch.move, this.handleDrag);
        removeEvent(ownerDocument, eventsFor.mouse.stop, this.handleDragStop);
        removeEvent(ownerDocument, eventsFor.touch.stop, this.handleDragStop);
 -      removeEvent(thisNode, eventsFor.touch.start, this.onTouchStart, { passive: false });
-+      removeEvent(thisNode, eventsFor.touch.start, this.onTouchStart, { passive: false, capture: false });
++      removeEvent(thisNode, eventsFor.touch.start, this.onTouchStart, { capture: false, passive: false });
        if (this.props.enableUserSelectHack) scheduleRemoveUserSelectStyles(ownerDocument);
      }
    }
