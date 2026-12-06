@@ -5,7 +5,7 @@ import type { FixtureOptions } from "./rnd-fixture";
 
 const fixtureUrl = "http://react-rnd.test/";
 let fixtureScript: string;
-let pageErrors: Error[];
+let pageErrors: Error[] = [];
 
 test.beforeAll(async () => {
   const result = await build({
@@ -434,21 +434,23 @@ test("snaps resizing to a grid and honors minimum and maximum width", async ({ p
   await expect(rnd).toHaveCSS("width", "80px");
 });
 
-test("keeps the right edge anchored when the vertical resize grid is zero", async ({ page }) => {
-  const rnd = await mount(page, { resizeGrid: [20, 0] });
-  await move(rnd.locator(".resize-left"), -24, 0);
-  await expectPosition(rnd, 10, 40);
-  await expect(rnd).toHaveCSS("width", "120px");
-  await expect(rnd).toHaveCSS("height", "80px");
-  expect(await page.evaluate(() => window.rndEvents.slice(-1)[0])).toEqual({
-    name: "resizeStop",
-    direction: "left",
-    width: 20,
-    height: 0,
-    x: 10,
-    y: 40,
+for (const verticalStep of [0, 10]) {
+  test(`keeps the right edge anchored with a vertical resize grid step of ${verticalStep}`, async ({ page }) => {
+    const rnd = await mount(page, { resizeGrid: [20, verticalStep] });
+    await move(rnd.locator(".resize-left"), -24, 0);
+    await expectPosition(rnd, 10, 40);
+    await expect(rnd).toHaveCSS("width", "120px");
+    await expect(rnd).toHaveCSS("height", "80px");
+    expect(await page.evaluate(() => window.rndEvents.slice(-1)[0])).toEqual({
+      name: "resizeStop",
+      direction: "left",
+      width: 20,
+      height: 0,
+      x: 10,
+      y: 40,
+    });
   });
-});
+}
 
 test("keeps the bottom edge anchored when the horizontal resize grid is zero", async ({ page }) => {
   const rnd = await mount(page, { resizeGrid: [0, 20] });
@@ -478,6 +480,25 @@ test("keeps controlled position and size after dragging and resizing", async ({ 
   await expect(rnd).toHaveCSS("width", "130px");
   await expectPosition(rnd, 25, 55);
 });
+
+for (const [axis, resizeHandle, blockedDrag, resizeDrag, beforeResize, afterResize, afterDrag] of [
+  ["x", ".resize-top", [0, 40], [0, -20], [70, 40], [70, 20], [100, 20]],
+  ["y", ".resize-left", [40, 0], [-20, 0], [30, 80], [10, 80], [10, 110]],
+] as const) {
+  test(`preserves a controlled ${axis}-axis drag across an orthogonal resize`, async ({ page }) => {
+    const rnd = await mount(page, { controlled: true, dragAxis: axis, bounds: "parent" });
+    const handle = rnd.locator(".drag-handle");
+
+    await move(handle, ...blockedDrag);
+    await expectPosition(rnd, 30, 40);
+    await move(handle, 40, 40);
+    await expectPosition(rnd, ...beforeResize);
+    await move(rnd.locator(resizeHandle), ...resizeDrag);
+    await expectPosition(rnd, ...afterResize);
+    await move(handle, 30, 30);
+    await expectPosition(rnd, ...afterDrag);
+  });
+}
 
 test("starts dragging from the controlled position after a resize is discarded", async ({ page }) => {
   const rnd = await mount(page, { controlled: true, preventResizeCommit: true });
