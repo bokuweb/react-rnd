@@ -153,6 +153,15 @@ test("resizes from the left and reports the size delta and new position", async 
   ]);
 });
 
+test("cancels resizing without starting a drag", async ({ page }) => {
+  const rnd = await mount(page, { preventResize: true });
+  await move(rnd.locator(".resize-right"), 45, 25);
+  expect(await page.evaluate(() => window.rndEvents)).toEqual([{ name: "resizeStart", direction: "right" }]);
+  await expectPosition(rnd, 30, 40);
+  await expect(rnd).toHaveCSS("width", "100px");
+  await expect(rnd).toHaveCSS("height", "80px");
+});
+
 test("clamps resizing to the parent boundary", async ({ page }) => {
   const rnd = await mount(page, { bounds: "parent" });
   await move(rnd.locator(".resize-right"), 300, 0);

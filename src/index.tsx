@@ -385,10 +385,11 @@ export class Rnd extends React.PureComponent<Props, State> {
     dir: ResizeDirection,
     elementRef: HTMLElement,
   ) {
-    if (this.props.onResizeStart && this.props.onResizeStart(e, dir, elementRef) === false) {
+    const canceled = this.props.onResizeStart?.(e, dir, elementRef) === false;
+    e.stopPropagation();
+    if (canceled) {
       return false;
     }
-    e.stopPropagation();
     this.setState({
       resizing: true,
     });

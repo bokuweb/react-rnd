@@ -2,7 +2,7 @@ import type { StorybookConfig } from "@storybook/react-vite";
 
 const config: StorybookConfig = {
   framework: "@storybook/react-vite",
-  staticDirs: ["./public"],
+  staticDirs: ["./static"],
   stories: ["../stories/**/*.stories.tsx"],
 };
 
