@@ -98,6 +98,27 @@ for (const disableDragging of [false, true]) {
   });
 }
 
+for (const [axis, resizeHandle, x, y] of [
+  ["x", ".resize-left", 70, 40],
+  ["y", ".resize-top", 30, 80],
+] as const) {
+  test(`keeps the blocked ${axis === "x" ? "y" : "x"} position when resizing after a drag`, async ({ page }) => {
+    const rnd = await mount(page, {
+      dragAxis: axis,
+      bounds: "parent",
+      dragGrid: [20, 20],
+      resizeGrid: [20, 20],
+    });
+
+    await move(rnd.locator(".drag-handle"), 40, 40);
+    await expectPosition(rnd, x, y);
+    await rnd.locator(resizeHandle).hover();
+    await page.mouse.down();
+    await expectPosition(rnd, x, y);
+    await page.mouse.up();
+  });
+}
+
 test("snaps drag movement to the configured grid", async ({ page }) => {
   const rnd = await mount(page, { dragGrid: [20, 15] });
   await move(rnd.locator(".drag-handle"), 29, 38);

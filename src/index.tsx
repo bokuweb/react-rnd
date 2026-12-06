@@ -378,8 +378,10 @@ export class Rnd extends React.PureComponent<Props, State> {
     if (!this.props.dragAxis || this.props.dragAxis === "both") {
       return this.props.onDragStop(e, { ...data, x: data.x + left, y: data.y + top });
     } else if (this.props.dragAxis === "x") {
+      if (!this.props.position) this.draggable.setState({ y: this.originalPosition.y });
       return this.props.onDragStop(e, { ...data, x: data.x + left, y: this.originalPosition.y + top, deltaY: 0 });
     } else if (this.props.dragAxis === "y") {
+      if (!this.props.position) this.draggable.setState({ x: this.originalPosition.x });
       return this.props.onDragStop(e, { ...data, x: this.originalPosition.x + left, y: data.y + top, deltaX: 0 });
     }
   }
