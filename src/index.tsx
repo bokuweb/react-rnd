@@ -212,6 +212,10 @@ export class Rnd extends React.PureComponent<Props, State> {
   resizableElement: { current: HTMLElement | null } = { current: null };
   originalPosition = { x: 0, y: 0 };
 
+  private handleMouseUp = (event: MouseEvent) => {
+    this.props.onMouseUp?.(event);
+  };
+
   constructor(props: Props) {
     super(props);
     this.state = {
@@ -533,11 +537,11 @@ export class Rnd extends React.PureComponent<Props, State> {
     elementRef: HTMLElement,
     delta: { height: number; width: number },
   ) {
-    this.setState({
-      resizing: false,
-    });
     const { maxWidth, maxHeight } = this.getMaxSizesFromProps();
-    this.setState({ maxWidth, maxHeight });
+    this.setState({ resizing: false, maxWidth, maxHeight }, () => {
+      const position = this.getControlledDraggablePosition();
+      if (position) this.draggable.setState(position);
+    });
     if (this.props.onResizeStop) {
       this.props.onResizeStop(e, direction, elementRef, delta, this.resizingPosition);
     }
@@ -573,6 +577,13 @@ export class Rnd extends React.PureComponent<Props, State> {
       left: selfRect.left - parentLeft + scrollLeft - position.x * scale,
       top: selfRect.top - parentTop + scrollTop - position.y * scale,
     };
+  }
+
+  private getControlledDraggablePosition(): Position | undefined {
+    const { position } = this.props;
+    if (!position) return undefined;
+    const { left, top } = this.offsetFromParent;
+    return { x: position.x - left, y: position.y - top };
   }
 
   render() {
@@ -617,16 +628,7 @@ export class Rnd extends React.PureComponent<Props, State> {
       ...cursorStyle,
       ...style,
     };
-    const { left, top } = this.offsetFromParent;
-    let draggablePosition;
-    if (position) {
-      draggablePosition = {
-        x: position.x - left,
-        y: position.y - top,
-      };
-    }
-    // INFO: Make uncontorolled component when resizing to control position by setPostion.
-    const pos = this.state.resizing ? undefined : draggablePosition;
+    const pos = this.state.resizing ? undefined : this.getControlledDraggablePosition();
     const dragAxisOrUndefined = this.state.resizing ? "both" : dragAxis;
 
     return (
@@ -638,8 +640,6 @@ export class Rnd extends React.PureComponent<Props, State> {
         handle={dragHandleClassName ? `.${dragHandleClassName}` : undefined}
         defaultPosition={defaultValue}
         onMouseDown={onMouseDown}
-        // @ts-expect-error
-        onMouseUp={onMouseUp}
         onStart={this.onDragStart}
         onDrag={this.onDrag}
         onStop={this.onDragStop}
@@ -658,9 +658,11 @@ export class Rnd extends React.PureComponent<Props, State> {
         <Resizable
           {...resizableProps}
           ref={(c: Resizable | null) => {
+            this.resizableElement.current?.removeEventListener("mouseup", this.handleMouseUp);
             if (!c) return;
             this.resizable = c;
             this.resizableElement.current = c.resizable;
+            if (onMouseUp) c.resizable?.addEventListener("mouseup", this.handleMouseUp);
           }}
           defaultSize={defaultValue}
           size={this.props.size}

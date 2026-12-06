@@ -24,6 +24,8 @@ export type FixtureOptions = Pick<
   controlled?: boolean;
   preventDrag?: boolean;
   preventResize?: boolean;
+  preventResizeCommit?: boolean;
+  recordMouseUp?: boolean;
 };
 
 export type FixtureEvent = {
@@ -35,6 +37,7 @@ export type FixtureEvent = {
   direction?: string;
   width?: number;
   height?: number;
+  button?: number;
 };
 
 declare global {
@@ -45,7 +48,14 @@ declare global {
   }
 }
 
-function Fixture({ controlled, preventDrag, preventResize, ...options }: FixtureOptions) {
+function Fixture({
+  controlled,
+  preventDrag,
+  preventResize,
+  preventResizeCommit,
+  recordMouseUp,
+  ...options
+}: FixtureOptions) {
   const [position, setPosition] = React.useState(initialPosition);
   const [size, setSize] = React.useState(initialSize);
 
@@ -70,6 +80,13 @@ function Fixture({ controlled, preventDrag, preventResize, ...options }: Fixture
         position={controlled ? position : undefined}
         size={controlled ? size : undefined}
         resizeHandleClasses={{ left: "resize-left", right: "resize-right", top: "resize-top" }}
+        onMouseUp={
+          recordMouseUp
+            ? (event) => {
+                window.rndEvents.push({ name: event.type, button: event.button });
+              }
+            : undefined
+        }
         onDragStart={() => {
           window.rndEvents.push({ name: "dragStart" });
           if (preventDrag) return false;
@@ -90,7 +107,7 @@ function Fixture({ controlled, preventDrag, preventResize, ...options }: Fixture
         }}
         onResizeStop={(_event, direction, element, { width, height }, { x, y }) => {
           window.rndEvents.push({ name: "resizeStop", direction, width, height, x, y });
-          if (controlled) {
+          if (controlled && !preventResizeCommit) {
             setPosition({ x, y });
             setSize({ width: element.offsetWidth, height: element.offsetHeight });
           }
