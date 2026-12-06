@@ -17,6 +17,8 @@ jobs:
         run: pnpm exec playwright install --with-deps chromium firefox webkit
       - name: Lint, type-check, build, and test
         run: pnpm test:ci
+      - name: Verify the package with the minimum React version
+        run: pnpm test:peer
       - name: Build the static Storybook
         run: |
           pnpm build-storybook

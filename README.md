@@ -61,6 +61,8 @@ https://codesandbox.io/s/xpm699v4lp
 
 ## Install
 
+React and React DOM 16.14.0 or later are required.
+
 - use npm
 
 ```sh

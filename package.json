@@ -24,6 +24,7 @@
     "test": "pnpm build && tsc -p tests/types && node --test tests/package-ssr.cjs && playwright test",
     "copy:flow": "cpy src/index.js.flow lib && cpy src/index.js.flow lib --rename index.es5.js.flow",
     "test:ci": "pnpm lint && pnpm tsc && pnpm test",
+    "test:peer": "node --test tests/package-peer.cjs",
     "prepare": "npm run build",
     "storybook": "storybook dev -p 6016",
     "build-storybook": "storybook build -o docs/stories",
@@ -71,8 +72,8 @@
     "tslib": "2.9.1"
   },
   "peerDependencies": {
-    "react": ">=16.3.0",
-    "react-dom": ">=16.3.0"
+    "react": ">=16.14.0",
+    "react-dom": ">=16.14.0"
   },
   "packageManager": "pnpm@10.26.2+sha512.0e308ff2005fc7410366f154f625f6631ab2b16b1d2e70238444dd6ae9d630a8482d92a451144debc492416896ed16f7b114a86ec68b8404b2443869e68ffda6",
   "pnpm": {
