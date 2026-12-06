@@ -1,5 +1,5 @@
 import * as React from "react";
-import { flushSync } from "react-dom";
+import { createPortal, flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import { Rnd } from "../lib/index.js";
 import type { Props } from "../src";
@@ -21,6 +21,7 @@ export type FixtureOptions = Pick<
   | "scale"
 > & {
   bounds?: string;
+  frameBoundsElement?: boolean;
   controlled?: boolean;
   preventDrag?: boolean;
   preventResize?: boolean;
@@ -39,13 +40,20 @@ export type FixtureEvent = {
 
 declare global {
   interface Window {
-    mountRnd(options: FixtureOptions): void;
+    mountRnd(options: FixtureOptions, frame?: HTMLIFrameElement): void;
     rndEvents: FixtureEvent[];
     rnd: Rnd | null;
   }
 }
 
-function Fixture({ controlled, preventDrag, preventResize, ...options }: FixtureOptions) {
+function Fixture({
+  controlled,
+  frameBoundsElement,
+  frameDocument,
+  preventDrag,
+  preventResize,
+  ...options
+}: FixtureOptions & { frameDocument?: Document }) {
   const [position, setPosition] = React.useState(initialPosition);
   const [size, setSize] = React.useState(initialSize);
 
@@ -62,6 +70,7 @@ function Fixture({ controlled, preventDrag, preventResize, ...options }: Fixture
     >
       <Rnd
         {...options}
+        bounds={frameBoundsElement ? frameDocument?.body : options.bounds}
         ref={(rnd) => {
           window.rnd = rnd;
         }}
@@ -69,6 +78,7 @@ function Fixture({ controlled, preventDrag, preventResize, ...options }: Fixture
         default={{ ...initialPosition, ...initialSize }}
         position={controlled ? position : undefined}
         size={controlled ? size : undefined}
+        resizeHandleStyles={frameDocument ? { right: { right: 0 } } : undefined}
         resizeHandleClasses={{ left: "resize-left", right: "resize-right", top: "resize-top" }}
         onDragStart={() => {
           window.rndEvents.push({ name: "dragStart" });
@@ -109,6 +119,8 @@ function Fixture({ controlled, preventDrag, preventResize, ...options }: Fixture
 
 const root = createRoot(document.getElementById("root")!);
 window.rndEvents = [];
-window.mountRnd = (options) => {
-  flushSync(() => root.render(<Fixture {...options} />));
+window.mountRnd = (options, frame) => {
+  const frameDocument = frame?.contentDocument;
+  const fixture = <Fixture {...options} frameDocument={frameDocument ?? undefined} />;
+  flushSync(() => root.render(frameDocument ? createPortal(fixture, frameDocument.body) : fixture));
 };
