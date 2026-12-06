@@ -88,6 +88,34 @@ for (const [axis, x, y, deltaX, deltaY] of [
   });
 }
 
+for (const [target, selector] of [
+  ["the parent", "#boundary"],
+  ["Rnd", '[data-testid="rnd"]'],
+] as const) {
+  test(`keeps the initial position when ${target} is hidden at mount`, async ({ page }) => {
+    const hiddenStyle = await page.addStyleTag({ content: `${selector} { display: none !important; }` });
+    const rnd = await mount(page);
+    await expect(rnd).toBeHidden();
+
+    await hiddenStyle.evaluate((style) => style.remove());
+
+    await expect(rnd).toBeVisible();
+    await expectPosition(rnd, 30, 40);
+  });
+}
+
+test("keeps the visible initial position relative to a bordered parent", async ({ page }) => {
+  await page.addStyleTag({ content: "#boundary { border: 10px solid; }" });
+  const rnd = await mount(page);
+
+  const position = await rnd.evaluate((element) => {
+    const rect = element.getBoundingClientRect();
+    const parent = element.parentElement!.getBoundingClientRect();
+    return { x: rect.left - parent.left, y: rect.top - parent.top };
+  });
+  expect(position).toEqual({ x: 30, y: 40 });
+});
+
 test("snaps drag movement to the configured grid", async ({ page }) => {
   const rnd = await mount(page, { dragGrid: [20, 15] });
   await move(rnd.locator(".drag-handle"), 29, 38);
