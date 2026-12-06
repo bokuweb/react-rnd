@@ -24,6 +24,7 @@ export type FixtureOptions = Pick<
   controlled?: boolean;
   preventDrag?: boolean;
   preventResize?: boolean;
+  preventResizeCommit?: boolean;
 };
 
 export type FixtureEvent = {
@@ -45,7 +46,7 @@ declare global {
   }
 }
 
-function Fixture({ controlled, preventDrag, preventResize, ...options }: FixtureOptions) {
+function Fixture({ controlled, preventDrag, preventResize, preventResizeCommit, ...options }: FixtureOptions) {
   const [position, setPosition] = React.useState(initialPosition);
   const [size, setSize] = React.useState(initialSize);
 
@@ -90,7 +91,7 @@ function Fixture({ controlled, preventDrag, preventResize, ...options }: Fixture
         }}
         onResizeStop={(_event, direction, element, { width, height }, { x, y }) => {
           window.rndEvents.push({ name: "resizeStop", direction, width, height, x, y });
-          if (controlled) {
+          if (controlled && !preventResizeCommit) {
             setPosition({ x, y });
             setSize({ width: element.offsetWidth, height: element.offsetHeight });
           }
