@@ -1,5 +1,17 @@
 # Changelog
 
+## v10.5.5
+
+### Fixes
+
+- Keep default resize handles from expanding the scrollable area when a tile reaches its parent's drag bounds (#706, #1008).
+- Prevent mouse presses on classic scrollbars from starting a drag (#872, #1011).
+
+### Documentation and tests
+
+- Clarify release-event deltas in `onDragStop`, explicit resize direction maps, and how to style content during resize (#978, #1009).
+- Add property-based browser tests for bounded dragging and resizing across scales and uneven borders (#1010).
+
 ## v10.5.4
 
 ### Fixes
