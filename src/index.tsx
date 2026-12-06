@@ -351,11 +351,11 @@ export class Rnd extends React.PureComponent<Props, State> {
     const parentTop = parentRect.top;
     const parentBounds = this.props.bounds === "parent";
     const left = parentBounds ? boundary.clientLeft : (boundaryLeft - parentLeft) / scale;
-    const top = parentBounds ? boundary.clientTop : boundaryTop - parentTop;
+    const top = parentBounds ? boundary.clientTop : (boundaryTop - parentTop) / scale;
     if (!this.resizable) return;
     this.updateOffsetFromParent();
     const offset = this.offsetFromParent;
-    const offsetTop = parentBounds ? offset.top / scale : offset.top;
+    const offsetTop = offset.top / scale;
     this.setState({
       bounds: {
         top: top - offsetTop,
