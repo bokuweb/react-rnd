@@ -276,11 +276,11 @@ type HandleComponent = {
 
 #### `resizeHandleWrapperClass?: string;`
 
-The `resizeHandleWrapperClass` property is used to set css class name of resize handle wrapper(`span`) element.
+Set a CSS class on the resize handle wrapper.
 
 #### `resizeHandleWrapperStyle?: Style;`
 
-The `resizeHandleWrapperStyle` property is used to set css class name of resize handle wrapper(`span`) element.
+Set inline styles on the resize handle wrapper.
 
 #### `enableResizing?: ?Enable;`
 
@@ -348,10 +348,10 @@ export type RndResizeStartCallback = (
   e: SyntheticMouseEvent<HTMLDivElement> | SyntheticTouchEvent<HTMLDivElement>,
   dir: ResizeDirection,
   refToElement: React.ElementRef<'div'>,
-) => void;
+) => void | boolean;
 ```
 
-Calls when resizable component resize start.
+Called when a resize is about to start. Return `false` to cancel it, for example when a right-click opens a context menu.
 
 #### `onResize?: RndResizeCallback;`
 
@@ -506,7 +506,7 @@ If set to `true`, will allow dragging on non left-button clicks.
 
 ```sh
 pnpm install
-pnpm exec playwright install chromium
+pnpm exec playwright install chromium firefox webkit
 pnpm test
 ```
 

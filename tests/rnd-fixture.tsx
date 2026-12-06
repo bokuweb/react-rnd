@@ -15,6 +15,7 @@ export type FixtureOptions = Pick<
   | "dragGrid"
   | "dragHandleClassName"
   | "enableResizing"
+  | "maxHeight"
   | "maxWidth"
   | "minWidth"
   | "resizeGrid"
@@ -22,9 +23,11 @@ export type FixtureOptions = Pick<
 > & {
   bounds?: string;
   frameBoundsElement?: boolean;
+  initialHeight?: string;
   controlled?: boolean;
   preventDrag?: boolean;
   preventResize?: boolean;
+  preventRightResize?: boolean;
   preventResizeCommit?: boolean;
   recordMouseUp?: boolean;
 };
@@ -53,9 +56,11 @@ function Fixture({
   controlled,
   frameBoundsElement,
   frameDocument,
+  initialHeight,
   preventDrag,
   preventResize,
   preventResizeCommit,
+  preventRightResize,
   recordMouseUp,
   ...options
 }: FixtureOptions & { frameDocument?: Document }) {
@@ -80,11 +85,11 @@ function Fixture({
           window.rnd = rnd;
         }}
         data-testid="rnd"
-        default={{ ...initialPosition, ...initialSize }}
+        default={{ ...initialPosition, ...initialSize, height: initialHeight ?? initialSize.height }}
         position={controlled ? position : undefined}
         size={controlled ? size : undefined}
         resizeHandleStyles={frameDocument ? { right: { right: 0 } } : undefined}
-        resizeHandleClasses={{ left: "resize-left", right: "resize-right", top: "resize-top" }}
+        resizeHandleClasses={{ bottom: "resize-bottom", left: "resize-left", right: "resize-right", top: "resize-top" }}
         onMouseUp={
           recordMouseUp
             ? (event) => {
@@ -103,9 +108,9 @@ function Fixture({
           window.rndEvents.push({ name: "dragStop", x, y });
           if (controlled) setPosition({ x, y });
         }}
-        onResizeStart={(_event, direction) => {
+        onResizeStart={(event, direction) => {
           window.rndEvents.push({ name: "resizeStart", direction });
-          if (preventResize) return false;
+          if (preventResize || (preventRightResize && "button" in event && event.button === 2)) return false;
         }}
         onResize={(_event, direction, _element, { width, height }, { x, y }) => {
           window.rndEvents.push({ name: "resize", direction, width, height, x, y });
