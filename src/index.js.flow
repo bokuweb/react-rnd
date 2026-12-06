@@ -109,7 +109,9 @@ export type Props = {
   default?: {
     x: number,
     y: number,
-  } & Size,
+    width?: number | string,
+    height?: number | string,
+  },
   position?: {
     x: number,
     y: number,

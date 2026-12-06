@@ -115,10 +115,7 @@ export type HandleComponent = {
 
 export interface Props {
   dragGrid?: Grid;
-  default?: {
-    x: number;
-    y: number;
-  } & Size;
+  default?: Position & Partial<Size>;
   position?: {
     x: number;
     y: number;
