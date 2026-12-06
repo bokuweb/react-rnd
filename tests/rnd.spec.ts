@@ -232,13 +232,13 @@ for (const disableDragging of [false, true]) {
   });
 }
 
-test.describe("canceling a parent drag from a nested Rnd", () => {
+test.describe("touch dragging and nested drag cancellation", () => {
   test.use({ hasTouch: true });
 
   async function moveByTouch(
     target: Locator,
     offsets: ReadonlyArray<{ x: number; y: number }>,
-    afterMove?: (index: number) => Promise<void>,
+    { afterMove, modifiers }: { afterMove?: (index: number) => Promise<void>; modifiers?: number } = {},
   ) {
     const box = await target.boundingBox();
     if (!box) throw new Error("Expected a touch interaction target");
@@ -247,22 +247,37 @@ test.describe("canceling a parent drag from a nested Rnd", () => {
     const page = target.page();
     const session = await page.context().newCDPSession(page);
     try {
-      await session.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] });
+      await session.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }], modifiers });
       try {
         for (const [index, offset] of offsets.entries()) {
           await session.send("Input.dispatchTouchEvent", {
             type: "touchMove",
             touchPoints: [{ x: x + offset.x, y: y + offset.y }],
+            modifiers,
           });
           if (afterMove) await afterMove(index);
         }
       } finally {
-        await session.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+        await session.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [], modifiers });
       }
     } finally {
       await session.detach();
     }
   }
+
+  test("leaves the tile in place during a Control-modified touch drag by default", async ({ browserName, page }) => {
+    test.skip(browserName !== "chromium", "Native touch dragging uses Chromium CDP");
+    const rnd = await mount(page, { enableResizing: false });
+    const handle = rnd.locator(".drag-handle");
+    const controlModifier = 2;
+
+    await moveByTouch(handle, [{ x: 40, y: 30 }], { modifiers: controlModifier });
+    await expectPosition(rnd, 30, 40);
+    expect(await page.evaluate(() => window.rndEvents)).toEqual([]);
+
+    await moveByTouch(handle, [{ x: 40, y: 30 }]);
+    await expectPosition(rnd, 70, 70);
+  });
 
   for (const input of ["mouse", "touch"] as const) {
     test(`moves only the draggable on which a ${input} drag starts`, async ({ browserName, page }) => {
@@ -299,9 +314,11 @@ test.describe("canceling a parent drag from a nested Rnd", () => {
     });
     const inner = page.getByTestId("nested-rnd");
 
-    await moveByTouch(inner, [{ x: 40, y: 30 }], async () => {
-      await expectPosition(inner, 60, 62);
-      await expectPosition(outer, 30, 40);
+    await moveByTouch(inner, [{ x: 40, y: 30 }], {
+      afterMove: async () => {
+        await expectPosition(inner, 60, 62);
+        await expectPosition(outer, 30, 40);
+      },
     });
     await expectPosition(outer, 30, 40);
     await expectPosition(inner, 60, 62);
@@ -344,14 +361,16 @@ test.describe("canceling a parent drag from a nested Rnd", () => {
         const offsets = [first, { x: first.x + second.x, y: first.y + second.y }];
         let expected = { x: 30, y: 40 };
 
-        await moveByTouch(page.getByTestId("nested-rnd"), offsets, async (index) => {
-          const moveNumber = index + 1;
-          await expect.poll(() => page.evaluate(() => window.nestedDragMoveCount)).toBe(moveNumber);
-          if (stopNestedDragFromMove === undefined || moveNumber < stopNestedDragFromMove) {
-            const offset = offsets[index];
-            expected = { x: 30 + offset.x, y: 40 + offset.y };
-          }
-          await expectPosition(outer, expected.x, expected.y);
+        await moveByTouch(page.getByTestId("nested-rnd"), offsets, {
+          afterMove: async (index) => {
+            const moveNumber = index + 1;
+            await expect.poll(() => page.evaluate(() => window.nestedDragMoveCount)).toBe(moveNumber);
+            if (stopNestedDragFromMove === undefined || moveNumber < stopNestedDragFromMove) {
+              const offset = offsets[index];
+              expected = { x: 30 + offset.x, y: 40 + offset.y };
+            }
+            await expectPosition(outer, expected.x, expected.y);
+          },
         });
 
         await expect.poll(() => page.evaluate(() => window.rndEvents.at(-1)?.name)).toBe("dragStop");
