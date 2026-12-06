@@ -626,6 +626,10 @@ export class Rnd extends React.PureComponent<Props, State> {
     // INFO: Make uncontorolled component when resizing to control position by setPostion.
     const pos = this.state.resizing ? undefined : draggablePosition;
     const dragAxisOrUndefined = this.state.resizing ? "both" : dragAxis;
+    const draggableGrid: Grid | undefined = dragGrid && [
+      dragAxis === "y" && dragGrid[0] === 0 ? 1 : dragGrid[0],
+      dragAxis === "x" && dragGrid[1] === 0 ? 1 : dragGrid[1],
+    ];
 
     return (
       <Draggable
@@ -643,7 +647,7 @@ export class Rnd extends React.PureComponent<Props, State> {
         onStop={this.onDragStop}
         axis={dragAxisOrUndefined}
         disabled={disableDragging}
-        grid={dragGrid}
+        grid={draggableGrid}
         bounds={bounds ? this.state.bounds : undefined}
         position={pos}
         enableUserSelectHack={enableUserSelectHack}
