@@ -27,6 +27,7 @@ export type FixtureOptions = Pick<
   bounds?: string;
   frameBoundsElement?: boolean;
   initialHeight?: string;
+  useDefaultResizeHandles?: boolean;
   nestedDrag?: boolean;
   stopNestedDragFromMove?: number;
   controlled?: boolean;
@@ -65,6 +66,7 @@ function Fixture({
   frameBoundsElement,
   frameDocument,
   initialHeight,
+  useDefaultResizeHandles,
   nestedDrag,
   stopNestedDragFromMove,
   preventDrag,
@@ -100,7 +102,11 @@ function Fixture({
         position={controlled ? position : undefined}
         size={controlled ? size : undefined}
         resizeHandleStyles={frameDocument ? { right: { right: 0 } } : undefined}
-        resizeHandleClasses={{ bottom: "resize-bottom", left: "resize-left", right: "resize-right", top: "resize-top" }}
+        resizeHandleClasses={
+          useDefaultResizeHandles
+            ? undefined
+            : { bottom: "resize-bottom", left: "resize-left", right: "resize-right", top: "resize-top" }
+        }
         onMouseUp={
           recordMouseUp
             ? (event) => {
