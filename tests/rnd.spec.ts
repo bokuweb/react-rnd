@@ -800,16 +800,27 @@ test("does not begin a drag when disabled", async ({ page }) => {
   expect(await page.evaluate(() => window.rndEvents)).toEqual([]);
 });
 
-test("leaves the tile in place after a control-click and permits the next drag", async ({ page }) => {
-  const rnd = await mount(page);
-  const handle = rnd.locator(".drag-handle");
+for (const modifier of ["Control", "Shift", "Alt", "Meta"] as const) {
+  test(`${modifier}+click leaves the tile in place and permits the next drag`, async ({ page }) => {
+    const rnd = await mount(page);
+    const handle = rnd.locator(".drag-handle");
 
-  await handle.click({ modifiers: ["Control"] });
-  await page.mouse.move(180, 120);
-  await expectPosition(rnd, 30, 40);
-  expect(await page.evaluate(() => window.rndEvents)).toEqual([]);
+    await handle.click({ modifiers: [modifier] });
+    await page.mouse.move(180, 120);
+    await expectPosition(rnd, 30, 40);
+    expect(await page.evaluate(() => window.rndEvents)).toEqual([]);
 
-  await move(handle, 40, 20);
+    await move(handle, 40, 20);
+    await expectPosition(rnd, 70, 60);
+  });
+}
+
+test("honors allowAnyClick for Shift-dragging", async ({ page }) => {
+  const rnd = await mount(page, { allowAnyClick: true });
+
+  await page.keyboard.down("Shift");
+  await move(rnd.locator(".drag-handle"), 40, 20);
+  await page.keyboard.up("Shift");
   await expectPosition(rnd, 70, 60);
 });
 
