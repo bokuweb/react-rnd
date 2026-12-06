@@ -115,10 +115,7 @@ export type HandleComponent = {
 
 export interface Props {
   dragGrid?: Grid;
-  default?: {
-    x: number;
-    y: number;
-  } & Size;
+  default?: Position & Partial<Size>;
   position?: {
     x: number;
     y: number;
@@ -212,6 +209,10 @@ export class Rnd extends React.PureComponent<Props, State> {
   resizableElement: { current: HTMLElement | null } = { current: null };
   originalPosition = { x: 0, y: 0 };
 
+  private handleMouseUp = (event: MouseEvent) => {
+    this.props.onMouseUp?.(event);
+  };
+
   constructor(props: Props) {
     super(props);
     this.state = {
@@ -236,6 +237,8 @@ export class Rnd extends React.PureComponent<Props, State> {
   }
 
   componentDidMount() {
+    if (!this.getSelfElement()?.getClientRects().length) return;
+
     this.updateOffsetFromParent();
     const { left, top } = this.offsetFromParent;
     const { x, y } = this.getDraggablePosition();
@@ -275,9 +278,11 @@ export class Rnd extends React.PureComponent<Props, State> {
     const scale = this.props.scale as number;
     switch (this.props.bounds) {
       case "window":
-        return window.innerHeight / scale;
+        return (this.getSelfElement()?.ownerDocument.defaultView?.innerHeight ?? 0) / scale;
       case "body":
-        return document.body.offsetHeight / scale;
+        return boundary.offsetHeight / scale;
+      case "parent":
+        return boundary.clientHeight;
       default:
         return boundary.offsetHeight;
     }
@@ -287,9 +292,11 @@ export class Rnd extends React.PureComponent<Props, State> {
     const scale = this.props.scale as number;
     switch (this.props.bounds) {
       case "window":
-        return window.innerWidth / scale;
+        return (this.getSelfElement()?.ownerDocument.defaultView?.innerWidth ?? 0) / scale;
       case "body":
-        return document.body.offsetWidth / scale;
+        return boundary.offsetWidth / scale;
+      case "parent":
+        return boundary.clientWidth;
       default:
         return boundary.offsetWidth;
     }
@@ -302,6 +309,10 @@ export class Rnd extends React.PureComponent<Props, State> {
     const pos = this.getDraggablePosition();
     this.originalPosition = pos;
     if (!this.props.bounds) return;
+    const self = this.getSelfElement();
+    const ownerDocument = self?.ownerDocument;
+    const ownerWindow = ownerDocument?.defaultView;
+    if (!self || !ownerDocument || !ownerWindow) return;
     const parent = this.getParent();
     const scale = this.props.scale as number;
     let boundary;
@@ -311,27 +322,25 @@ export class Rnd extends React.PureComponent<Props, State> {
       const parentRect = parent.getBoundingClientRect();
       const parentLeft = parentRect.left;
       const parentTop = parentRect.top;
-      const bodyRect = document.body.getBoundingClientRect();
+      const bodyRect = ownerDocument.body.getBoundingClientRect();
       const left = -(parentLeft - parent.offsetLeft * scale - bodyRect.left) / scale;
       const top = -(parentTop - parent.offsetTop * scale - bodyRect.top) / scale;
-      const right = (document.body.offsetWidth - this.resizable.size.width * scale) / scale + left;
-      const bottom = (document.body.offsetHeight - this.resizable.size.height * scale) / scale + top;
+      const right = (ownerDocument.body.offsetWidth - this.resizable.size.width * scale) / scale + left;
+      const bottom = (ownerDocument.body.offsetHeight - this.resizable.size.height * scale) / scale + top;
       return this.setState({ bounds: { top, right, bottom, left } });
     } else if (this.props.bounds === "window") {
-      const self = this.getSelfElement();
-      if (!self) return;
       const rect = self.getBoundingClientRect();
       const left = pos.x - rect.left / scale;
       const top = pos.y - rect.top / scale;
-      const right = pos.x + (window.innerWidth - rect.right) / scale;
-      const bottom = pos.y + (window.innerHeight - rect.bottom) / scale;
+      const right = pos.x + (ownerWindow.innerWidth - rect.right) / scale;
+      const bottom = pos.y + (ownerWindow.innerHeight - rect.bottom) / scale;
       return this.setState({ bounds: { top, right, bottom, left } });
     } else if (typeof this.props.bounds === "string") {
-      boundary = document.querySelector(this.props.bounds);
-    } else if (this.props.bounds instanceof HTMLElement) {
+      boundary = ownerDocument.querySelector(this.props.bounds);
+    } else if (this.props.bounds instanceof ownerWindow.HTMLElement) {
       boundary = this.props.bounds;
     }
-    if (!(boundary instanceof HTMLElement) || !(parent instanceof HTMLElement)) {
+    if (!(boundary instanceof ownerWindow.HTMLElement) || !(parent instanceof ownerWindow.HTMLElement)) {
       return;
     }
     const boundaryRect = boundary.getBoundingClientRect();
@@ -340,16 +349,18 @@ export class Rnd extends React.PureComponent<Props, State> {
     const parentRect = parent.getBoundingClientRect();
     const parentLeft = parentRect.left;
     const parentTop = parentRect.top;
-    const left = (boundaryLeft - parentLeft) / scale;
-    const top = boundaryTop - parentTop;
+    const parentBounds = this.props.bounds === "parent";
+    const left = parentBounds ? boundary.clientLeft : (boundaryLeft - parentLeft) / scale;
+    const top = parentBounds ? boundary.clientTop : boundaryTop - parentTop;
     if (!this.resizable) return;
     this.updateOffsetFromParent();
     const offset = this.offsetFromParent;
+    const offsetTop = parentBounds ? offset.top / scale : offset.top;
     this.setState({
       bounds: {
-        top: top - offset.top,
-        right: left + (boundary.offsetWidth - this.resizable.size.width) - offset.left / scale,
-        bottom: top + (boundary.offsetHeight - this.resizable.size.height) - offset.top,
+        top: top - offsetTop,
+        right: left + this.getOffsetWidth(boundary) - this.resizable.size.width - offset.left / scale,
+        bottom: top + this.getOffsetHeight(boundary) - this.resizable.size.height - offsetTop,
         left: left - offset.left / scale,
       },
     });
@@ -373,8 +384,10 @@ export class Rnd extends React.PureComponent<Props, State> {
     if (!this.props.dragAxis || this.props.dragAxis === "both") {
       return this.props.onDragStop(e, { ...data, x: data.x + left, y: data.y + top });
     } else if (this.props.dragAxis === "x") {
+      if (!this.props.position) this.draggable.setState({ y: this.originalPosition.y });
       return this.props.onDragStop(e, { ...data, x: data.x + left, y: this.originalPosition.y + top, deltaY: 0 });
     } else if (this.props.dragAxis === "y") {
+      if (!this.props.position) this.draggable.setState({ x: this.originalPosition.x });
       return this.props.onDragStop(e, { ...data, x: this.originalPosition.x + left, y: data.y + top, deltaX: 0 });
     }
   }
@@ -399,25 +412,28 @@ export class Rnd extends React.PureComponent<Props, State> {
     this.originalPosition = pos;
 
     if (this.props.bounds) {
+      const { ownerDocument } = elementRef;
+      const ownerWindow = ownerDocument.defaultView;
+      if (!ownerWindow) return;
       const parent = this.getParent();
       let boundary;
       if (this.props.bounds === "parent") {
         boundary = parent;
       } else if (this.props.bounds === "body") {
-        boundary = document.body;
+        boundary = ownerDocument.body;
       } else if (this.props.bounds === "window") {
-        boundary = window;
+        boundary = ownerWindow;
       } else if (typeof this.props.bounds === "string") {
-        boundary = document.querySelector(this.props.bounds);
-      } else if (this.props.bounds instanceof HTMLElement) {
+        boundary = ownerDocument.querySelector(this.props.bounds);
+      } else if (this.props.bounds instanceof ownerWindow.HTMLElement) {
         boundary = this.props.bounds;
       }
 
       const self = this.getSelfElement();
       if (
-        self instanceof Element &&
-        (boundary instanceof HTMLElement || boundary === window) &&
-        parent instanceof HTMLElement
+        self instanceof ownerWindow.Element &&
+        (boundary instanceof ownerWindow.HTMLElement || boundary === ownerWindow) &&
+        parent instanceof ownerWindow.HTMLElement
       ) {
         let { maxWidth, maxHeight } = this.getMaxSizesFromProps();
         const parentSize = this.getParentSize();
@@ -441,8 +457,9 @@ export class Rnd extends React.PureComponent<Props, State> {
         const selfLeft = selfRect.left;
         const selfTop = selfRect.top;
         const boundaryRect = this.props.bounds === "window" ? { left: 0, top: 0 } : boundary.getBoundingClientRect();
-        const boundaryLeft = boundaryRect.left;
-        const boundaryTop = boundaryRect.top;
+        const parentBounds = this.props.bounds === "parent";
+        const boundaryLeft = boundaryRect.left + (parentBounds ? boundary.clientLeft * scale : 0);
+        const boundaryTop = boundaryRect.top + (parentBounds ? boundary.clientTop * scale : 0);
         const offsetWidth = this.getOffsetWidth(boundary);
         const offsetHeight = this.getOffsetHeight(boundary);
         const hasLeft = dir.toLowerCase().endsWith("left");
@@ -530,11 +547,11 @@ export class Rnd extends React.PureComponent<Props, State> {
     elementRef: HTMLElement,
     delta: { height: number; width: number },
   ) {
-    this.setState({
-      resizing: false,
-    });
     const { maxWidth, maxHeight } = this.getMaxSizesFromProps();
-    this.setState({ maxWidth, maxHeight });
+    this.setState({ resizing: false, maxWidth, maxHeight }, () => {
+      const position = this.getControlledDraggablePosition();
+      if (position) this.draggable.setState(position);
+    });
     if (this.props.onResizeStop) {
       this.props.onResizeStop(e, direction, elementRef, delta, this.resizingPosition);
     }
@@ -570,6 +587,13 @@ export class Rnd extends React.PureComponent<Props, State> {
       left: selfRect.left - parentLeft + scrollLeft - position.x * scale,
       top: selfRect.top - parentTop + scrollTop - position.y * scale,
     };
+  }
+
+  private getControlledDraggablePosition(): Position | undefined {
+    const { position } = this.props;
+    if (!position) return undefined;
+    const { left, top } = this.offsetFromParent;
+    return { x: position.x - left, y: position.y - top };
   }
 
   render() {
@@ -614,17 +638,12 @@ export class Rnd extends React.PureComponent<Props, State> {
       ...cursorStyle,
       ...style,
     };
-    const { left, top } = this.offsetFromParent;
-    let draggablePosition;
-    if (position) {
-      draggablePosition = {
-        x: position.x - left,
-        y: position.y - top,
-      };
-    }
-    // INFO: Make uncontorolled component when resizing to control position by setPostion.
-    const pos = this.state.resizing ? undefined : draggablePosition;
+    const pos = this.state.resizing ? undefined : this.getControlledDraggablePosition();
     const dragAxisOrUndefined = this.state.resizing ? "both" : dragAxis;
+    const draggableGrid: Grid | undefined = dragGrid && [
+      dragAxis === "y" && dragGrid[0] === 0 ? 1 : dragGrid[0],
+      dragAxis === "x" && dragGrid[1] === 0 ? 1 : dragGrid[1],
+    ];
 
     return (
       <Draggable
@@ -635,14 +654,12 @@ export class Rnd extends React.PureComponent<Props, State> {
         handle={dragHandleClassName ? `.${dragHandleClassName}` : undefined}
         defaultPosition={defaultValue}
         onMouseDown={onMouseDown}
-        // @ts-expect-error
-        onMouseUp={onMouseUp}
         onStart={this.onDragStart}
         onDrag={this.onDrag}
         onStop={this.onDragStop}
         axis={dragAxisOrUndefined}
         disabled={disableDragging}
-        grid={dragGrid}
+        grid={draggableGrid}
         bounds={bounds ? this.state.bounds : undefined}
         position={pos}
         enableUserSelectHack={enableUserSelectHack}
@@ -655,9 +672,11 @@ export class Rnd extends React.PureComponent<Props, State> {
         <Resizable
           {...resizableProps}
           ref={(c: Resizable | null) => {
+            this.resizableElement.current?.removeEventListener("mouseup", this.handleMouseUp);
             if (!c) return;
             this.resizable = c;
             this.resizableElement.current = c.resizable;
+            if (onMouseUp) c.resizable?.addEventListener("mouseup", this.handleMouseUp);
           }}
           defaultSize={defaultValue}
           size={this.props.size}
@@ -670,7 +689,7 @@ export class Rnd extends React.PureComponent<Props, State> {
           minHeight={this.props.minHeight}
           maxWidth={this.state.resizing ? this.state.maxWidth : this.props.maxWidth}
           maxHeight={this.state.resizing ? this.state.maxHeight : this.props.maxHeight}
-          grid={resizeGrid}
+          grid={resizeGrid && [resizeGrid[0] === 0 ? 1 : resizeGrid[0], resizeGrid[1] === 0 ? 1 : resizeGrid[1]]}
           handleWrapperClass={resizeHandleWrapperClass}
           handleWrapperStyle={resizeHandleWrapperStyle}
           lockAspectRatio={this.props.lockAspectRatio}
