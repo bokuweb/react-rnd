@@ -437,6 +437,61 @@ test("snaps drag movement to the configured grid", async ({ page }) => {
   await expectPosition(rnd, 50, 85);
 });
 
+for (const vetoDragStop of [false, true]) {
+  test(`ends a mouse drag after release in an iframe when onDragStop ${vetoDragStop ? "returns false" : "allows it"}`, async ({ page }) => {
+    const rnd = await mount(page, {
+      enableResizing: false,
+      enableUserSelectHack: true,
+      recordDragStopDelta: true,
+      vetoDragStop,
+    });
+    await page.evaluate(() => {
+      const frame = document.createElement("iframe");
+      frame.title = "Release target";
+      frame.style.cssText = "position: absolute; left: 384px; top: 32px; width: 160px; height: 160px; z-index: 1;";
+      frame.srcdoc = "<p>Release here</p>";
+      frame.onload = () => {
+        frame.contentDocument!.addEventListener("mouseup", () => {
+          frame.dataset.released = "true";
+        }, { once: true, capture: true });
+      };
+      document.body.appendChild(frame);
+    });
+    const frame = page.locator('iframe[title="Release target"]');
+    await expect(frame.contentFrame().getByText("Release here")).toBeVisible();
+
+    const handle = rnd.locator(".drag-handle");
+    const box = (await handle.boundingBox())!;
+    const x = box.x + box.width / 2;
+    const y = box.y + box.height / 2;
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x + 40, y + 20);
+    await expectPosition(rnd, 70, 60);
+    await page.mouse.move(428, y + 20);
+    await page.evaluate(() => new Promise(requestAnimationFrame));
+    await page.mouse.up();
+    await expect(frame).toHaveAttribute("data-released", "true");
+
+    const moves = await page.evaluate(() => window.rndEvents.filter(({ name }) => name === "drag"));
+    const { x: lastX, y: lastY } = moves.at(-1)!;
+    await page.mouse.move(x + 80, y + 35);
+    await page.mouse.move(x + 90, y + 45);
+    await expectPosition(rnd, lastX!, lastY!);
+    expect(await page.evaluate(() => window.rndEvents)).toEqual([
+      { name: "dragStart" },
+      ...moves,
+      { name: "dragStop", x: lastX, y: lastY, deltaX: 0, deltaY: 0 },
+    ]);
+    await expect(rnd).not.toHaveClass(/react-draggable-dragging/);
+    await expect(page.locator("body")).not.toHaveClass(/react-draggable-transparent-selection/);
+
+    await frame.evaluate((element) => element.remove());
+    await move(handle, 15, 10);
+    await expectPosition(rnd, lastX! + 15, lastY! + 10);
+  });
+}
+
 test("reports a zero stop delta when the pointer is released without moving", async ({ page }) => {
   const rnd = await mount(page, { controlled: true, recordDragStopDelta: true });
   const handle = rnd.locator(".drag-handle");
