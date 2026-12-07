@@ -416,6 +416,11 @@ export default class DraggableCore extends React.Component<Partial<DraggableCore
   };
 
   handleDrag: EventHandler<MouseTouchEvent> = (e) => {
+    if (e.type === 'mousemove' && e.isTrusted && e.buttons === 0) {
+      this.handleDragStop(e);
+      return;
+    }
+
     if (this.touchDrag && e.type === 'touchmove' && changedTouch(e, this.touchIdentifier)) {
       this.touchDrag.lastMove = e;
       this.lastDeliveredTouchMove = e;
@@ -464,15 +469,16 @@ export default class DraggableCore extends React.Component<Partial<DraggableCore
     const touchDrag = e.type === 'touchend' ? this.touchDrag : undefined;
     if (touchDrag && !changedTouch(e, this.touchIdentifier)) return;
 
-    const moveWasStopped = touchDrag && touchDrag.lastMove !== this.lastDeliveredTouchMove;
-    const position = moveWasStopped
+    const missedMouseUp = e.type === 'mousemove';
+    const useLastPosition = missedMouseUp || (touchDrag && touchDrag.lastMove !== this.lastDeliveredTouchMove);
+    const position = useLastPosition
       ? {x: this.lastX, y: this.lastY}
       : getControlPosition(e, this.touchIdentifier, this);
     if (position == null) return;
     let {x, y} = position;
 
     // Snap to grid if prop has been provided
-    if (!moveWasStopped && Array.isArray(this.props.grid)) {
+    if (!useLastPosition && Array.isArray(this.props.grid)) {
       let deltaX = x - this.lastX || 0;
       let deltaY = y - this.lastY || 0;
       [deltaX, deltaY] = snapToGrid(this.props.grid, deltaX, deltaY);
@@ -484,7 +490,7 @@ export default class DraggableCore extends React.Component<Partial<DraggableCore
 
     // Call event handler
     const shouldContinue = this.props.onStop(e, coreEvent);
-    if (shouldContinue === false || this.mounted === false) return false;
+    if (this.mounted === false || (shouldContinue === false && !missedMouseUp)) return false;
 
     const thisNode = this.findDOMNode();
     if (thisNode) {
@@ -504,8 +510,9 @@ export default class DraggableCore extends React.Component<Partial<DraggableCore
     if (thisNode) {
       // Remove event handlers
       log('DraggableCore: Removing handlers');
-      removeEvent(thisNode.ownerDocument, dragEventFor.move, this.handleDrag);
-      removeEvent(thisNode.ownerDocument, dragEventFor.stop, this.handleDragStop);
+      const events = missedMouseUp ? eventsFor.mouse : dragEventFor;
+      removeEvent(thisNode.ownerDocument, events.move, this.handleDrag);
+      removeEvent(thisNode.ownerDocument, events.stop, this.handleDragStop);
     }
   };
 
