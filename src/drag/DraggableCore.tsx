@@ -418,7 +418,7 @@ export default class DraggableCore extends React.Component<Partial<DraggableCore
   };
 
   handleDrag: EventHandler<MouseTouchEvent> = (e) => {
-    if (!this.mouseUpVetoed && e.type === 'mousemove' && e.isTrusted && e.buttons === 0) {
+    if (e.type === 'mousemove' && e.isTrusted && e.buttons === 0 && !this.touchDrag && !this.mouseUpVetoed) {
       this.handleDragStop(e);
       return;
     }
