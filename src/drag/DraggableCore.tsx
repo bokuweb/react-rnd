@@ -291,6 +291,7 @@ export default class DraggableCore extends React.Component<Partial<DraggableCore
   touchIdentifier: number | null | undefined = null;
   private touchDrag?: TouchDrag;
   private lastDeliveredTouchMove?: TouchEvent;
+  private mouseUpVetoed = false;
 
   mounted: boolean = false;
 
@@ -400,6 +401,7 @@ export default class DraggableCore extends React.Component<Partial<DraggableCore
     // so we know how much we've moved during the drag. This allows us
     // to drag elements around even if they have been moved, without issue.
     this.dragging = true;
+    this.mouseUpVetoed = false;
     this.lastX = x;
     this.lastY = y;
 
@@ -416,7 +418,7 @@ export default class DraggableCore extends React.Component<Partial<DraggableCore
   };
 
   handleDrag: EventHandler<MouseTouchEvent> = (e) => {
-    if (e.type === 'mousemove' && e.isTrusted && e.buttons === 0) {
+    if (!this.mouseUpVetoed && e.type === 'mousemove' && e.isTrusted && e.buttons === 0) {
       this.handleDragStop(e);
       return;
     }
@@ -490,7 +492,11 @@ export default class DraggableCore extends React.Component<Partial<DraggableCore
 
     // Call event handler
     const shouldContinue = this.props.onStop(e, coreEvent);
-    if (this.mounted === false || (shouldContinue === false && !missedMouseUp)) return false;
+    if (this.mounted === false) return false;
+    if (shouldContinue === false && !missedMouseUp) {
+      if (e.type === 'mouseup') this.mouseUpVetoed = true;
+      return false;
+    }
 
     const thisNode = this.findDOMNode();
     if (thisNode) {
