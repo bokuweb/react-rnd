@@ -492,6 +492,20 @@ for (const vetoDragStop of [false, true]) {
   });
 }
 
+test("continues a drag when onDragStop vetoes a normal mouse release", async ({ page }) => {
+  const rnd = await mount(page, { dragAxis: "y", enableResizing: false, vetoDragStop: true });
+  const handle = rnd.locator(".drag-handle");
+  const box = (await handle.boundingBox())!;
+  await move(handle, 220, 20);
+  await expectPosition(rnd, 30, 60);
+  const stops = [{ name: "dragStop", x: 30, y: 60 }];
+  expect(await page.evaluate(() => window.rndEvents.filter(({ name }) => name === "dragStop"))).toEqual(stops);
+
+  await page.mouse.move(box.x + box.width / 2 + 220, box.y + box.height / 2 + 30);
+  await expectPosition(rnd, 30, 70);
+  expect(await page.evaluate(() => window.rndEvents.filter(({ name }) => name === "dragStop"))).toEqual(stops);
+});
+
 test("reports a zero stop delta when the pointer is released without moving", async ({ page }) => {
   const rnd = await mount(page, { controlled: true, recordDragStopDelta: true });
   const handle = rnd.locator(".drag-handle");
