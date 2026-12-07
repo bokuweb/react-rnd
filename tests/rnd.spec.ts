@@ -843,6 +843,87 @@ test("honors allowAnyClick for Shift-dragging", async ({ page }) => {
   await expectPosition(rnd, 70, 60);
 });
 
+test("keeps the last drag position after generated mouse releases in an iframe", async ({ page }) => {
+  await page.evaluate(() => {
+    document.addEventListener("contextmenu", (event) => event.preventDefault());
+    const frame = document.createElement("iframe");
+    frame.id = "release-target";
+    frame.srcdoc = "<p>Release target</p>";
+    frame.style.cssText = "position:fixed;left:430px;top:90px;width:220px;height:220px;z-index:100";
+    document.body.append(frame);
+  });
+  const frame = page.frameLocator("#release-target");
+  await expect(frame.getByText("Release target")).toBeVisible();
+  await frame.locator("body").evaluate((body) => {
+    body.addEventListener("contextmenu", (event) => event.preventDefault());
+  });
+
+  const gesture = fc.record({
+    axis: fc.constantFrom("both", "x", "y"),
+    scale: fc.constantFrom(1, 1.5, 2),
+    useGrid: fc.boolean(),
+    controlled: fc.boolean(),
+    button: fc.constantFrom("left", "middle", "right"),
+    dx: fc.integer({ min: 12, max: 40 }).map((value) => value * 2),
+    dy: fc.integer({ min: 12, max: 40 }).map((value) => value * 2),
+  });
+
+  await fc.assert(fc.asyncProperty(gesture, async ({ axis, scale, useGrid, controlled, button, dx, dy }) => {
+    await page.evaluate(() => {
+      window.unmountRnd();
+      window.rndEvents = [];
+    });
+    const rnd = await mount(page, {
+      allowAnyClick: button !== "left",
+      controlled,
+      dragAxis: axis,
+      dragGrid: useGrid ? [8, 6] : undefined,
+      enableResizing: false,
+      recordDragStopDelta: true,
+      scale,
+    });
+    const handle = (await rnd.locator(".drag-handle").boundingBox())!;
+    const x = handle.x + handle.width / 2;
+    const y = handle.y + handle.height / 2;
+    await page.mouse.move(x, y);
+    await page.mouse.down({ button });
+    try {
+      await page.mouse.move(x + dx * scale, y + dy * scale);
+      await expect.poll(() => page.evaluate(() => window.rndEvents.at(-1)?.name)).toBe("drag");
+      await page.mouse.move(510, 160);
+      await page.evaluate(() => new Promise(requestAnimationFrame));
+    } finally {
+      await page.mouse.up({ button });
+    }
+
+    const release = await page.evaluate(() => ({
+      events: window.rndEvents.slice(),
+      lastDrag: window.rndEvents.findLast(({ name }) => name === "drag"),
+    }));
+    expect(release.lastDrag).toBeDefined();
+
+    await page.mouse.move(18, 18);
+    await page.mouse.move(28, 36);
+    const expectedStop = release.events.find(({ name }) => name === "dragStop") ?? {
+      name: "dragStop",
+      x: release.lastDrag!.x,
+      y: release.lastDrag!.y,
+      deltaX: 0,
+      deltaY: 0,
+    };
+    expect(await page.evaluate(() => window.rndEvents)).toEqual([
+      ...release.events.filter(({ name }) => name !== "dragStop"),
+      expectedStop,
+    ]);
+    const position = await rnd.evaluate((element) => {
+      const { m41, m42 } = new DOMMatrix(getComputedStyle(element).transform);
+      return { x: m41, y: m42 };
+    });
+    expect(position.x).toBeCloseTo(expectedStop.x!);
+    expect(position.y).toBeCloseTo(expectedStop.y!);
+  }), { seed: 946, numRuns: 24 });
+});
+
 test("can cancel a drag in onDragStart", async ({ page }) => {
   const rnd = await mount(page, { preventDrag: true });
   await move(rnd.locator(".drag-handle"), 45, 25);
