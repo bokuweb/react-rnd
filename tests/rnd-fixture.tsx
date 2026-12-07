@@ -33,6 +33,7 @@ export type FixtureOptions = Pick<
   controlled?: boolean;
   preventDrag?: boolean;
   preventDragCommit?: boolean;
+  vetoDragStop?: boolean;
   preventResize?: boolean;
   preventRightResize?: boolean;
   preventResizeCommit?: boolean;
@@ -73,6 +74,7 @@ function Fixture({
   stopNestedDragFromMove,
   preventDrag,
   preventDragCommit,
+  vetoDragStop,
   preventResize,
   preventResizeCommit,
   preventRightResize,
@@ -127,6 +129,7 @@ function Fixture({
         }}
         onDragStop={(_event, { x, y, deltaX, deltaY }) => {
           window.rndEvents.push({ name: "dragStop", x, y, ...(recordDragStopDelta ? { deltaX, deltaY } : {}) });
+          if (vetoDragStop) return false;
           if (controlled && !preventDragCommit) setPosition({ x, y });
         }}
         onResizeStart={(event, direction) => {

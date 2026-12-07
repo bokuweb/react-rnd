@@ -346,7 +346,7 @@ class Draggable extends React.Component<Partial<DraggableProps>, DraggableState>
 
     // Short-circuit if user's callback killed it.
     const shouldContinue = this.props.onStop(e, createDraggableData(this, coreData));
-    if (shouldContinue === false || !this.mounted) return false;
+    if (!this.mounted || (shouldContinue === false && e.type !== 'mousemove')) return false;
 
     log('Draggable: onDragStop: %j', coreData);
 
