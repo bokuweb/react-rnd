@@ -265,6 +265,41 @@ test.describe("touch dragging and nested drag cancellation", () => {
     }
   }
 
+  test("keeps a touch drag active when the mouse returns after a release in an iframe", async ({ browserName, page }) => {
+    test.skip(browserName !== "chromium", "Native touch dragging uses Chromium CDP");
+    const rnd = await mount(page, { dragAxis: "y", enableResizing: false });
+    const frame = await mountMouseReleaseFrame(page);
+    const handle = rnd.locator(".drag-handle");
+    const box = (await handle.boundingBox())!;
+    const x = box.x + box.width / 2;
+    const y = box.y + box.height / 2;
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x, y + 20);
+    await expectPosition(rnd, 30, 60);
+    await page.mouse.move(428, y + 20);
+    await page.mouse.up();
+    await expect(frame).toHaveAttribute("data-released", "true");
+
+    const session = await page.context().newCDPSession(page);
+    try {
+      await session.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y: y + 20 }] });
+      try {
+        await expect.poll(() => page.evaluate(() => window.rndEvents.filter(({ name }) => name === "dragStart"))).toHaveLength(2);
+        await page.mouse.move(18, 18);
+        await session.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x, y: y + 55 }] });
+        await expectPosition(rnd, 30, 95);
+      } finally {
+        await session.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+      }
+    } finally {
+      await session.detach();
+    }
+    expect(await page.evaluate(() => window.rndEvents.filter(({ name }) => name === "dragStop"))).toEqual([
+      { name: "dragStop", x: 30, y: 95 },
+    ]);
+  });
+
   test("leaves the tile in place during a Control-modified touch drag by default", async ({ browserName, page }) => {
     test.skip(browserName !== "chromium", "Native touch dragging uses Chromium CDP");
     const rnd = await mount(page, { enableResizing: false });
@@ -437,6 +472,24 @@ test("snaps drag movement to the configured grid", async ({ page }) => {
   await expectPosition(rnd, 50, 85);
 });
 
+async function mountMouseReleaseFrame(page: Page) {
+  await page.evaluate(() => {
+    const frame = document.createElement("iframe");
+    frame.title = "Release target";
+    frame.style.cssText = "position: absolute; left: 384px; top: 32px; width: 160px; height: 160px; z-index: 1;";
+    frame.srcdoc = "<p>Release here</p>";
+    frame.onload = () => {
+      frame.contentDocument!.addEventListener("mouseup", () => {
+        frame.dataset.released = "true";
+      }, { once: true, capture: true });
+    };
+    document.body.appendChild(frame);
+  });
+  const frame = page.locator('iframe[title="Release target"]');
+  await expect(frame.contentFrame().getByText("Release here")).toBeVisible();
+  return frame;
+}
+
 for (const vetoDragStop of [false, true]) {
   test(`ends a mouse drag after release in an iframe when onDragStop ${vetoDragStop ? "returns false" : "allows it"}`, async ({ page }) => {
     const rnd = await mount(page, {
@@ -445,20 +498,7 @@ for (const vetoDragStop of [false, true]) {
       recordDragStopDelta: true,
       vetoDragStop,
     });
-    await page.evaluate(() => {
-      const frame = document.createElement("iframe");
-      frame.title = "Release target";
-      frame.style.cssText = "position: absolute; left: 384px; top: 32px; width: 160px; height: 160px; z-index: 1;";
-      frame.srcdoc = "<p>Release here</p>";
-      frame.onload = () => {
-        frame.contentDocument!.addEventListener("mouseup", () => {
-          frame.dataset.released = "true";
-        }, { once: true, capture: true });
-      };
-      document.body.appendChild(frame);
-    });
-    const frame = page.locator('iframe[title="Release target"]');
-    await expect(frame.contentFrame().getByText("Release here")).toBeVisible();
+    const frame = await mountMouseReleaseFrame(page);
 
     const handle = rnd.locator(".drag-handle");
     const box = (await handle.boundingBox())!;
