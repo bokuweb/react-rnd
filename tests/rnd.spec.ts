@@ -466,6 +466,16 @@ test("keeps the visible initial position relative to a bordered parent", async (
   expect(position).toEqual({ x: 30, y: 40 });
 });
 
+test("keeps controlled positions in unscaled units inside a bordered parent", async ({ page }) => {
+  await page.addStyleTag({ content: "#boundary { border: 10px solid; }" });
+  const rnd = await mount(page, { controlled: true, scale: 0.5, bounds: "parent" });
+  const { x, y } = (await page.locator("#boundary").boundingBox())!;
+
+  expect(await rnd.boundingBox()).toMatchObject({ x: x + 15, y: y + 20 });
+  await dragToViewportCorner(rnd.locator(".drag-handle"));
+  expect(await page.evaluate(() => window.rndEvents.at(-1))).toEqual({ name: "dragStop", x: 10, y: 10 });
+});
+
 test("snaps drag movement to the configured grid", async ({ page }) => {
   const rnd = await mount(page, { dragGrid: [20, 15] });
   await move(rnd.locator(".drag-handle"), 29, 38);

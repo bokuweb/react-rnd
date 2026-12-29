@@ -387,13 +387,12 @@ export class Rnd extends React.PureComponent<Props, State> {
     if (!this.resizable) return;
     this.updateOffsetFromParent();
     const offset = this.offsetFromParent;
-    const offsetTop = offset.top / scale;
     this.setState({
       bounds: {
-        top: top - offsetTop,
-        right: left + this.getOffsetWidth(boundary) - this.resizable.size.width - offset.left / scale,
-        bottom: top + this.getOffsetHeight(boundary) - this.resizable.size.height - offsetTop,
-        left: left - offset.left / scale,
+        top: top - offset.top,
+        right: left + this.getOffsetWidth(boundary) - this.resizable.size.width - offset.left,
+        bottom: top + this.getOffsetHeight(boundary) - this.resizable.size.height - offset.top,
+        left: left - offset.left,
       },
     });
   }
@@ -602,7 +601,7 @@ export class Rnd extends React.PureComponent<Props, State> {
     const scale = this.props.scale as number;
     const parent = this.getParent();
     const self = this.getSelfElement();
-    if (!parent || self === null) {
+    if (!parent || self === null || scale === 0) {
       return {
         top: 0,
         left: 0,
@@ -616,8 +615,8 @@ export class Rnd extends React.PureComponent<Props, State> {
     const scrollLeft = parent.scrollLeft;
     const scrollTop = parent.scrollTop;
     this.offsetFromParent = {
-      left: selfRect.left - parentLeft + scrollLeft - position.x * scale,
-      top: selfRect.top - parentTop + scrollTop - position.y * scale,
+      left: (selfRect.left - parentLeft) / scale + scrollLeft - position.x,
+      top: (selfRect.top - parentTop) / scale + scrollTop - position.y,
     };
   }
 
